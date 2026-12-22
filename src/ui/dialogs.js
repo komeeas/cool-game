@@ -61,7 +61,7 @@ export const ingotWord = (n) => plural(n, 'слиток', 'слитка', 'сл�
 export function confirmRemelt(gained, onConfirm) {
   show(`
     <h2>Переплавить монету?</h2>
-    <p>Монеты, команда и улучшения сгорят. Взамен навсегда: ${formatNumber(gained)} ${ingotWord(gained)}, это +${formatPercent(gained * PRESTIGE.incomePerIngot)} к доходу.</p>
+    <p>Монеты, команда и улучшения сгорят. Персонажи SS останутся, но с 1 уровня. Взамен навсегда: ${formatNumber(gained)} ${ingotWord(gained)}, это +${formatPercent(gained * PRESTIGE.incomePerIngot)} к доходу.</p>
     <div class="row">
       <button type="button" class="quiet-button" data-close autofocus>Пока нет</button>
       <button type="button" class="main-button" id="confirm-remelt" data-close>Переплавить</button>
@@ -73,7 +73,7 @@ export function showRemelted(state, gained) {
   const luck = prestigeLuck(state.remelts);
   show(`
     <h2>+${formatNumber(gained)} ${ingotWord(gained)}</h2>
-    <p>Монета отлита заново. Теперь доход всегда больше на ${formatPercent(ingotMultiplier(state.ingots) - 1)}, а удача на ${luck}.</p>
+    <p>Монета отлита заново. Теперь слитки дают +${formatPercent(ingotMultiplier(state.ingots) - 1)} к доходу, а переплавки +${luck} к удаче.</p>
     ${state.tokens ? `<p>Жетоны на месте: ${formatNumber(state.tokens)}. С них удобно начать новую команду.</p>` : ''}
     <button type="button" class="main-button" data-close>Начать новый заход</button>`);
 }

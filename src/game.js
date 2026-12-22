@@ -1,12 +1,12 @@
 // Правила игры без DOM: всё можно проверить тестами и прогнать в симуляции.
 import {
-  ACHIEVEMENTS, CHARACTERS, CLICK_TEAM_SHARE, ECONOMY, LEGACY_ECONOMY, LEVEL_MILESTONES, OFFLINE,
+  ACHIEVEMENT_INCOME, ACHIEVEMENTS, BANNER, CHARACTERS, CLICK_TEAM_SHARE, ECONOMY, LEGACY_ECONOMY, LEVEL_MILESTONES, OFFLINE,
   ORDERS, PITY_RANK, PRESTIGE,
   PULL_PRICE, RANKS, RARE_RANK, UPGRADES,
 } from './config.js';
 import {
-  bigClickPower, capsulePriceFactor, critAverage, hitBoost, intervalFactor, luckBonus, offlineRate, playerClickBoost,
-  rollCrits, stashOf,
+  bigClickPower, bonusCapsule, capsulePriceFactor, critAverage, fusionBonus, hitBoost, intervalFactor, luckBonus,
+  offlineRate, playerClickBoost, rollCrits, stashOf, upgradePriceFactor,
 } from './abilities.js';
 
 export const SAVE_VERSION = 1;
@@ -16,6 +16,7 @@ export const characterById = Object.fromEntries(CHARACTERS.map((c) => [c.id, c])
 const rankIndex = Object.fromEntries(RANKS.map((r, i) => [r.id, i]));
 const pityIndex = rankIndex[PITY_RANK];
 const rareIndex = rankIndex[RARE_RANK];
+const bannerIndex = rankIndex.SS;
 
 /** Счётчики за всё время; по ним считаются задания. */
 const STATS = ['clicks', 'capsules', 'dupes', 'rare', 'upgrades', 'earned'];
@@ -36,6 +37,7 @@ export function createState(now = Date.now()) {
     tokens: 0, // жетоны, каждый открывает одну капсулу
     ingots: 0,
     remelts: 0,
+    ssPity: 0, // капсул баннера подряд без SS, общий счёт для всех баннеров
     discovered: {}, // id персонажей, найденных хоть раз
     achievements: Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, 0])), // полученных ступеней
     stats: Object.fromEntries(STATS.map((key) => [key, 0])),
@@ -52,7 +54,7 @@ export function restoreState(raw, now = Date.now()) {
   if (!raw || typeof raw !== 'object' || raw.version !== SAVE_VERSION) return state;
   const num = (v) => (Number.isFinite(v) && v >= 0 ? v : 0);
   state.coins = num(raw.coins);
-  for (const key of ['pulls', 'pity', 'tokens', 'ingots', 'remelts']) state[key] = Math.floor(num(raw[key]));
+  for (const key of ['pulls', 'pity', 'tokens', 'ingots', 'remelts', 'ssPity']) state[key] = Math.floor(num(raw[key]));
   const legacy = raw.economy !== ECONOMY;
   if (legacy) state.pulls = legacyPulls(state.pulls);
   for (const c of CHARACTERS) {
@@ -116,6 +118,11 @@ function earn(state, amount) {
 /** Постоянный множитель дохода от слитков. */
 export const ingotMultiplier = (ingots) => 1 + ingots * PRESTIGE.incomePerIngot;
 
+/** Постоянный множитель дохода от полученных ступеней достижений. */
+export const achievementMultiplier = (state) => (
+  1 + ACHIEVEMENT_INCOME * Object.values(state.achievements).reduce((sum, tiers) => sum + tiers, 0)
+);
+
 export function levelMultiplier(level) {
   return level * 2 ** LEVEL_MILESTONES.filter((m) => level >= m).length;
 }
@@ -124,7 +131,8 @@ export const nextMilestone = (level) => LEVEL_MILESTONES.find((m) => m > level) 
 
 /** Сколько монет персонаж из команды приносит за один свой клик. */
 export const clickPower = (state, id) => (
-  characterById[id].power * levelMultiplier(state.team[id]) * ingotMultiplier(state.ingots) * hitBoost(state, id)
+  characterById[id].power * levelMultiplier(state.team[id])
+    * ingotMultiplier(state.ingots) * achievementMultiplier(state) * hitBoost(state, id)
 );
 
 /** Секунд между кликами персонажа с учётом ускорения. */
@@ -210,18 +218,21 @@ export const discountFactor = (state) => (
   (1 - upgradeById.discount.step) ** state.upgrades.discount * capsulePriceFactor(state)
 );
 
+/** Во сколько раз капсула баннера дороже обычной. banner — из bannerAt, null — обычная капсула. */
+export const priceFactor = (banner) => (banner ? BANNER.price : 1);
+
 /** Цена следующих count капсул. Каждая следующая чуть дороже. */
-export function pullPrice(state, count = 1) {
+export function pullPrice(state, count = 1, banner = null) {
   let total = 0;
   for (let i = 0; i < count; i += 1) {
     const raw = PULL_PRICE.base * (1 + (state.pulls + i) / PULL_PRICE.scale) ** PULL_PRICE.exponent;
-    total += Math.max(1, Math.round(raw * discountFactor(state)));
+    total += Math.max(1, Math.round(raw * discountFactor(state))) * priceFactor(banner);
   }
   return total;
 }
 
-function rankWeights(luck) {
-  return RANKS.map((r, i) => r.weight * upgradeById.luck.step ** (i * luck));
+function rankWeights(luck, banner) {
+  return RANKS.map((r, i) => (i === bannerIndex && !banner ? 0 : r.weight * upgradeById.luck.step ** (i * luck)));
 }
 
 /** Удача от улучшения, переплавок и Золотой Рыбки. */
@@ -230,9 +241,9 @@ export const totalLuck = (state) => (
   state.upgrades.luck + prestigeLuck(state.remelts) + luckBonus(state)
 );
 
-/** Честные шансы обычной капсулы (без гаранта), в сумме 1. */
-export function rankOdds(state, luck = totalLuck(state)) {
-  const weights = rankWeights(luck);
+/** Честные шансы капсулы (без гаранта), в сумме 1. */
+export function rankOdds(state, { luck = totalLuck(state), banner = null } = {}) {
+  const weights = rankWeights(luck, banner);
   const total = weights.reduce((a, b) => a + b, 0);
   return RANKS.map((r, i) => ({ rank: r.id, chance: weights[i] / total }));
 }
@@ -242,11 +253,15 @@ export const pityLimit = (state) => upgradeById.pity.base - upgradeById.pity.ste
 /** Сколько капсул осталось до гаранта, включая гарантированную. */
 export const pullsToPity = (state) => Math.max(1, pityLimit(state) - state.pity);
 
-export const bonusChance = (state) => upgradeById.bonus.step * state.upgrades.bonus;
-export const fusionChance = (state) => upgradeById.fusion.step * state.upgrades.fusion;
+/** То же для SS на баннере. */
+export const pullsToSS = (state) => Math.max(1, BANNER.pity - state.ssPity);
 
-function pickRank(state, rng) {
-  const weights = rankWeights(totalLuck(state));
+export const bonusChance = (state) => upgradeById.bonus.step * state.upgrades.bonus + bonusCapsule(state);
+export const fusionChance = (state) => upgradeById.fusion.step * state.upgrades.fusion + fusionBonus(state);
+
+function pickRank(state, rng, banner) {
+  if (banner && pullsToSS(state) === 1) return bannerIndex;
+  const weights = rankWeights(totalLuck(state), banner);
   if (pullsToPity(state) === 1) weights.fill(0, 0, pityIndex);
   let roll = rng() * weights.reduce((a, b) => a + b, 0);
   let last = 0;
@@ -259,12 +274,21 @@ function pickRank(state, rng) {
   return last;
 }
 
-function openCapsule(state, rng, bonus) {
-  const guaranteed = pullsToPity(state) === 1;
-  const index = pickRank(state, rng);
+function pickCharacter(index, rng, banner) {
+  if (index === bannerIndex) return characterById[banner.ss];
   const pool = CHARACTERS.filter((c) => c.rank === RANKS[index].id);
-  const { id, rank } = pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))];
+  const featured = banner && pool.find((c) => banner.featured.includes(c.id));
+  if (featured && rng() < BANNER.share) return featured;
+  const rest = featured ? pool.filter((c) => c !== featured) : pool;
+  return rest[Math.min(rest.length - 1, Math.floor(rng() * rest.length))];
+}
+
+function openCapsule(state, rng, bonus, banner) {
+  const guaranteed = pullsToPity(state) === 1 || (banner !== null && pullsToSS(state) === 1);
+  const index = pickRank(state, rng, banner);
+  const { id, rank } = pickCharacter(index, rng, banner);
   state.pity = index >= pityIndex ? 0 : state.pity + 1;
+  if (banner) state.ssPity = index === bannerIndex ? 0 : state.ssPity + 1;
 
   const before = state.team[id] ?? 0;
   const gained = before > 0 && rng() < fusionChance(state) ? 2 : 1;
@@ -276,29 +300,30 @@ function openCapsule(state, rng, bonus) {
   return { id, rank, isNew: before === 0, gained, level: before + gained, bonus, guaranteed };
 }
 
-function openCapsules(state, count, rng) {
+function openCapsules(state, count, rng, banner) {
   const results = [];
   for (let i = 0; i < count; i += 1) {
-    results.push(openCapsule(state, rng, false));
-    if (rng() < bonusChance(state)) results.push(openCapsule(state, rng, true));
+    results.push(openCapsule(state, rng, false, banner));
+    if (rng() < bonusChance(state)) results.push(openCapsule(state, rng, true, banner));
   }
   return results;
 }
 
 /** Покупает count капсул. Возвращает список выпавшего или null, если не хватает монет. */
-export function pull(state, count = 1, rng = Math.random) {
-  const price = pullPrice(state, count);
+export function pull(state, count = 1, rng = Math.random, banner = null) {
+  const price = pullPrice(state, count, banner);
   if (state.coins < price) return null;
   state.coins -= price;
   state.pulls += count;
-  return openCapsules(state, count, rng);
+  return openCapsules(state, count, rng, banner);
 }
 
 /** Открывает count капсул за жетоны. Цена обычных капсул от этого не растёт. */
-export function pullWithTokens(state, count, rng = Math.random) {
-  if (count < 1 || state.tokens < count) return null;
-  state.tokens -= count;
-  return openCapsules(state, count, rng);
+export function pullWithTokens(state, count, rng = Math.random, banner = null) {
+  const price = count * priceFactor(banner);
+  if (count < 1 || state.tokens < price) return null;
+  state.tokens -= price;
+  return openCapsules(state, count, rng, banner);
 }
 
 // ---------- Улучшения ----------
@@ -306,7 +331,7 @@ export function pullWithTokens(state, count, rng = Math.random) {
 export function upgradeCost(state, id) {
   const u = upgradeById[id];
   const level = state.upgrades[id];
-  return level >= u.max ? null : Math.round(u.cost * u.growth ** level);
+  return level >= u.max ? null : Math.round(u.cost * u.growth ** level * upgradePriceFactor(state));
 }
 
 export function buyUpgrade(state, id) {

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ACHIEVEMENTS, CHARACTERS, OFFLINE, ORDERS, PRESTIGE, RANKS, UPGRADES } from '../src/config.js';
+import { ACHIEVEMENT_INCOME, ACHIEVEMENTS, CHARACTERS, OFFLINE, ORDERS, PRESTIGE, RANKS, UPGRADES } from '../src/config.js';
 import {
-  advance, buyUpgrade, characterIncome, clickCoin, collectOffline, createState, levelMultiplier,
+  achievementMultiplier, advance, buyUpgrade, characterIncome, clickCoin, collectOffline, createState, levelMultiplier,
   playerClickValue, pull, pullPrice, pullWithTokens, pullsToPity, rankOdds, restoreState, teamIncome, upgradeCost,
 } from '../src/game.js';
 import { earnedFor, ingotsFor, remelt } from '../src/prestige.js';
@@ -103,7 +103,7 @@ test('показанные шансы совпадают с фактически
 
 test('удача поднимает шанс S и снижает шанс F', () => {
   const s = createState(0);
-  const [a, b] = [rankOdds(s, 0), rankOdds(s, 20)];
+  const [a, b] = [rankOdds(s, { luck: 0 }), rankOdds(s, { luck: 20 })];
   assert.ok(b[6].chance > a[6].chance && b[0].chance < a[0].chance);
 });
 
@@ -254,6 +254,35 @@ test('«Забрать всё» выдаёт несколько ступеней
   assert.equal(claimAll(s), 0);
 });
 
+test('ступень достижения даёт процент к доходу только после получения и навсегда', () => {
+  const s = createState(0);
+  s.team = { cat: 1 };
+  s.ingots = 5;
+  const before = teamIncome(s);
+  s.stats.capsules = 100; // готовы две ступени
+  assert.equal(teamIncome(s), before);
+  claimAchievement(s, 'capsules');
+  claimAchievement(s, 'capsules');
+  assert.ok(Math.abs(teamIncome(s) / before - (1 + 2 * ACHIEVEMENT_INCOME)) < 1e-9);
+  const coins = s.coins;
+  advance(s, {}, 2.5);
+  assert.ok(Math.abs(s.coins - coins - teamIncome(s) * 2.5) < 1e-9, 'показанный доход равен начисленному');
+
+  assert.equal(achievementMultiplier(restoreState(JSON.parse(JSON.stringify(s)), 1)), achievementMultiplier(s));
+  s.earned = PRESTIGE.unlock;
+  const bonus = achievementMultiplier(s);
+  remelt(s);
+  assert.ok(achievementMultiplier(s) >= bonus);
+});
+
+test('поручения процент к доходу не дают', () => {
+  const s = createState(0);
+  s.orders = [{ id: 'clicks', target: 1, from: 0 }];
+  clickCoin(s);
+  assert.equal(claimOrder(s, 0), 1);
+  assert.equal(achievementMultiplier(s), 1);
+});
+
 test('слитки: порог открытия и согласованность двух формул', () => {
   assert.equal(ingotsFor(PRESTIGE.unlock - 1), 0);
   assert.equal(ingotsFor(PRESTIGE.unlock), PRESTIGE.firstReward);
@@ -270,7 +299,7 @@ test('переплавка сбрасывает заход, но сохраня�
   s.upgrades.luck = 5;
   s.orders = [{ id: 'clicks', target: 1, from: 0 }, { id: 'dupes', target: 99, from: 0 }, { id: 'rare', target: 9, from: 0 }];
   clickCoin(s);
-  const luckBefore = rankOdds(createState(0)).at(-1).chance;
+  const luckBefore = rankOdds(createState(0))[6].chance;
   assert.equal(remelt(s), PRESTIGE.firstReward);
   assert.deepEqual([s.coins, s.earned, s.pulls, s.pity, s.team, s.upgrades.luck], [0, 0, 0, 0, {}, 0]);
   assert.deepEqual([s.ingots, s.remelts, s.muted, s.stats.clicks], [3, 1, true, 1]);
@@ -278,9 +307,10 @@ test('переплавка сбрасывает заход, но сохраня�
   assert.ok(s.tokens > 2, 'готовые награды не пропали');
   assert.equal(s.orders.length, 3);
   assert.ok(s.orders.every((o) => orderView(s, o).value === 0));
-  assert.ok(rankOdds(s).at(-1).chance > luckBefore);
+  assert.ok(rankOdds(s)[6].chance > luckBefore);
   s.team.hamster = 1;
-  assert.ok(Math.abs(teamIncome(s) - 5 * 1.3 * 1.1) < 1e-9); // +10 % — запасы Хомяка
+  assert.ok(achievementMultiplier(s) > 1, 'готовые достижения забраны вместе с процентом');
+  assert.ok(Math.abs(teamIncome(s) - 5 * 1.3 * 1.1 * achievementMultiplier(s)) < 1e-9); // 1.1 — запасы Хомяка
 });
 
 test('сохранение без заданий и слитков переносится без потерь', () => {

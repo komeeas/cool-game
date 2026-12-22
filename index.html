@@ -17,7 +17,7 @@
       <header class="score">
         <div>
           <p class="coins"><img src="assets/coin.webp" alt="Монеты:" width="44" height="44"><span id="coins">0</span></p>
-          <p class="rates"><span id="income"></span><span id="click-value"></span><span id="ingot-bonus"></span><span id="night-bonus"></span></p>
+          <p class="rates"><span id="income"></span><span id="click-value"></span><span id="ingot-bonus"></span><span id="achievement-bonus"></span><span id="night-bonus"></span></p>
         </div>
         <button type="button" id="mute" class="icon-button" aria-pressed="false">
           <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -44,7 +44,20 @@
       </div>
 
       <div class="view" id="view-gacha" role="tabpanel" aria-labelledby="tab-gacha">
-        <div class="pull">
+        <div class="modes" role="group" aria-label="Какие капсулы открывать">
+          <button type="button" id="mode-usual" aria-pressed="true">Обычные</button>
+          <button type="button" id="mode-banner" aria-pressed="false">Баннер<b>SS</b></button>
+        </div>
+        <div class="pull" id="pull">
+          <article class="banner" id="banner" hidden>
+            <div class="banner-text">
+              <p class="banner-time"><span id="banner-shift"></span><span id="banner-time"></span></p>
+              <h2 id="banner-name"></h2>
+              <p id="banner-ability"></p>
+            </div>
+            <img class="banner-hero" id="banner-hero" alt="">
+            <div class="banner-featured"><span>Выпадают чаще</span><ul id="banner-featured"></ul></div>
+          </article>
           <svg class="machine" id="machine" viewBox="0 0 200 262" aria-hidden="true">
             <g stroke="#0A1430" stroke-width="5" stroke-linejoin="round">
               <path d="M78 18h44v14H78z" fill="#F0392B"/>
@@ -64,6 +77,9 @@
             <button type="button" class="token-button" id="use-tokens" hidden><span>За жетоны</span><b></b></button>
             <p id="pity"></p>
             <div class="bar" id="pity-bar" aria-hidden="true"></div>
+            <p id="ss-pity"></p>
+            <div class="bar" id="ss-pity-bar" aria-hidden="true"></div>
+            <p id="banner-next"></p>
           </div>
         </div>
         <h2>Шансы</h2>
@@ -81,6 +97,7 @@
         <h2>Поручения</h2>
         <ul class="quests" id="orders"></ul>
         <h2>Достижения</h2>
+        <p id="achievements-hint"></p>
         <ul class="quests" id="achievements"></ul>
         <p id="achievements-done" hidden>Все достижения получены.</p>
       </div>
@@ -110,7 +127,7 @@
         <button type="button" class="main-button" id="remelt"></button>
         <div class="trade">
           <div><h3>Сгорит</h3><ul><li>Монеты</li><li>Команда и уровни</li><li>Улучшения гачи</li><li>Поручения</li></ul></div>
-          <div><h3>Останется</h3><ul><li>Слитки и их бонус</li><li>Жетоны</li><li>Достижения</li><li>Имена найденных</li></ul></div>
+          <div><h3>Останется</h3><ul><li>Слитки и их бонус</li><li>Жетоны</li><li>Достижения</li><li>Персонажи SS, но с 1 уровня</li></ul></div>
         </div>
       </div>
     </section>

@@ -35,10 +35,10 @@ export const sound = {
     tone(420, { length: 0.7, to: 70, type: 'sawtooth', volume: 0.05 });
     [392, 523, 659, 1047].forEach((f, i) => tone(f, { at: 0.7 + i * 0.09, length: 0.5, type: 'triangle', volume: 0.05 }));
   },
-  /** Чем выше ранг (0–6), тем длиннее фанфара. */
+  /** Чем выше ранг (0–7), тем длиннее фанфара. */
   open(rank) {
     tone(260, { length: 0.08, to: 520, type: 'triangle', volume: 0.07 });
-    const notes = [523, 659, 784, 1047, 1319, 1568, 2093].slice(0, rank < 2 ? 1 : rank + 1);
+    const notes = [523, 659, 784, 1047, 1319, 1568, 2093, 2637].slice(0, rank < 2 ? 1 : rank + 1);
     notes.forEach((f, i) => tone(f, { at: 0.06 + i * 0.07, length: i === notes.length - 1 ? 0.5 : 0.16, type: 'triangle', volume: 0.05 }));
   },
 };

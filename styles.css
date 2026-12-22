@@ -24,6 +24,11 @@
 [data-rank=B] { --rank: #a48bff; }
 [data-rank=A] { --rank: #ff74b1; }
 [data-rank=S] { --rank: #ffc629; }
+/* SS — голографическая фольга, одноцветный вариант нужен для капсулы */
+[data-rank=SS] { --rank: #ff9a6b; }
+:is(.card, .prize, .profile, .odds li)[data-rank=SS]:not(.locked), .drop[data-rank=SS] .prize, .modes b {
+  background: linear-gradient(125deg, #ffe58a 0%, #ffb0cf 32%, #b9b8ff 62%, #93f0e0 100%);
+}
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -98,6 +103,30 @@ button:disabled { cursor: default; }
 .view > h2:first-child { margin-top: 0; }
 .view h2 { margin: 24px 0 10px; font: 400 18px/1.2 var(--display); }
 
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 16px; padding: 4px; border-radius: 18px; background: var(--soft); }
+.modes button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border-radius: 14px; font-weight: 700; color: var(--muted); }
+.modes button[aria-pressed=true] { background: var(--ink); color: #fff; }
+.modes b { padding: 4px 8px; border-radius: 8px; color: var(--ink); font: 400 14px/1 var(--display); }
+
+.banner { --a: #3a1a86; --b: #45229b; position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) 46%; align-items: center; gap: 4px 10px; padding: 18px; border-radius: 22px; background: var(--a); color: #fff; }
+.banner[data-banner=winter] { --a: #0b4f8f; --b: #115da5; }
+.banner[data-banner=fire] { --a: #96200f; --b: #a92b17; }
+.banner::before { content: ''; position: absolute; z-index: -1; left: 74%; top: 40%; width: 900px; height: 900px; translate: -50% -50%; background: repeating-conic-gradient(var(--b) 0 10deg, transparent 10deg 20deg); }
+.view .banner h2 { margin: 4px 0 8px; font-size: 24px; line-height: 1.15; }
+.banner-time { display: grid; font-weight: 600; }
+.banner-hero { width: 100%; aspect-ratio: 1; }
+.banner-featured { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 15px; font-weight: 600; }
+.banner-featured ul { display: flex; gap: 8px; }
+.banner-featured li { position: relative; width: clamp(48px, 15vw, 60px); padding: 5px; border-radius: 14px; background: var(--rank); color: var(--ink); }
+.banner-featured img { width: 100%; aspect-ratio: 1; }
+.banner-featured b { position: absolute; top: -5px; left: -5px; padding: 3px 5px; border-radius: 7px; background: var(--ink); color: #fff; font: 400 12px/1 var(--display); }
+.pull.on-banner { grid-template-columns: 1fr; gap: 14px; }
+.on-banner .pull-side { grid-template-columns: 1fr 1fr; }
+.on-banner .pull-side > :not(.pull-button) { grid-column: 1 / -1; }
+.on-banner .pull-button { flex-direction: column; justify-content: center; align-items: start; gap: 4px; min-height: 68px; }
+#ss-pity-bar::before { background: linear-gradient(90deg, #ffc629, #ff74b1, #8b6cf0); }
+#banner-next { color: var(--muted); }
+
 .pull { display: grid; grid-template-columns: 148px 1fr; gap: 18px; align-items: center; }
 .machine { width: 100%; }
 .pull-side { display: grid; gap: 10px; }
@@ -115,13 +144,15 @@ button:disabled { cursor: default; }
 @media (hover: hover) { .pull-button:not(:disabled):hover { background: #bd2115; } }
 
 .token-button { display: flex; justify-content: space-between; align-items: center; min-height: 50px; padding: 0 18px; border-radius: 18px; background: var(--gold); font-weight: 700; text-align: left; }
+.token-button:disabled { background: var(--soft); color: var(--muted); }
 .token-button b { font: 400 18px/1 var(--display); }
-@media (hover: hover) { .token-button:hover { background: #ffb700; } }
+@media (hover: hover) { .token-button:not(:disabled):hover { background: #ffb700; } }
 
 .bar { height: 8px; border-radius: 4px; background: var(--soft); overflow: hidden; }
 .bar::before { content: ''; display: block; height: 100%; border-radius: 4px; background: #ff74b1; transform-origin: left; transform: scaleX(var(--fill, 0)); transition: transform .3s; }
 
 .odds { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.odds.wide { grid-template-columns: repeat(8, 1fr); gap: 5px; }
 .odds li { display: grid; justify-items: center; gap: 4px; padding: 8px 0 7px; border-radius: 12px; background: var(--rank); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .odds b { font: 400 20px/1 var(--display); }
 
@@ -133,6 +164,8 @@ button:disabled { cursor: default; }
 .up-now { color: var(--ink); font-weight: 600; white-space: nowrap; }
 .buy { flex: none; min-width: 108px; min-height: 46px; padding: 0 14px; border-radius: 14px; background: var(--gold); font-weight: 700; white-space: nowrap; }
 .buy:disabled { background: var(--soft); color: var(--muted); }
+.buy small { display: block; margin-top: 1px; font-size: 12px; font-weight: 600; }
+.buy small:empty { display: none; }
 .buy.maxed { background: none; }
 @media (hover: hover) { .buy:not(:disabled):hover { background: #ffb700; } }
 
@@ -147,6 +180,7 @@ button:disabled { cursor: default; }
 .quest-text { flex: 1; min-width: 0; }
 .quests h3 { font-size: 16px; font-weight: 700; line-height: 1.3; }
 .quests p { margin: 2px 0 6px; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+#achievements-hint { margin-bottom: 12px; font-size: 15px; text-wrap: balance; }
 .quests .bar::before, #forge-bar::before { background: var(--blue); }
 
 /* ---------- Плавка ---------- */
@@ -251,13 +285,14 @@ dialog { border: 0; padding: 0; color: var(--ink); }
 .single .prize-rank { top: 20px; left: 24px; font-size: 56px; }
 .single .prize em { top: 22px; right: 22px; font-size: 14px; }
 
-/* Лучи за персонажами A и S */
+/* Лучи за персонажами A и выше */
 .drop::before {
   content: ''; position: absolute; z-index: -1; inset: 50%; width: 150%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; opacity: 0;
   background: repeating-conic-gradient(var(--rank) 0 8deg, transparent 8deg 24deg); mask: radial-gradient(#000 35%, transparent 70%);
 }
-.drop.open:is([data-rank=A], [data-rank=S]) { z-index: 1; }
-.drop.open:is([data-rank=A], [data-rank=S])::before { opacity: .75; animation: spin 24s linear infinite; transition: opacity .3s; }
+.drop.open:is([data-rank=A], [data-rank=S], [data-rank=SS]) { z-index: 1; }
+.drop[data-rank=SS]::before { background: repeating-conic-gradient(#ffc629 0 8deg, transparent 8deg 20deg, #ff74b1 20deg 28deg, transparent 28deg 40deg, #8b6cf0 40deg 48deg, transparent 48deg 60deg, #2fcfbd 60deg 68deg, transparent 68deg 80deg, #fff 80deg 84deg, transparent 84deg 90deg); }
+.drop.open:is([data-rank=A], [data-rank=S], [data-rank=SS])::before { opacity: .75; animation: spin 24s linear infinite; transition: opacity .3s; }
 .single .drop::before { width: 260%; }
 @keyframes spin { to { rotate: 360deg; } }
 
@@ -276,6 +311,9 @@ dialog { border: 0; padding: 0; color: var(--ink); }
   .token-button { padding: 0 14px; }
   .collection { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
   .odds { gap: 4px; }
+  .odds.wide { grid-template-columns: repeat(4, 1fr); }
+  .banner { padding: 14px; }
+  .banner p { font-size: 15px; }
   .odds li { font-size: 12px; }
   #drops { gap: 10px; padding: 16px 12px; }
   .drop { width: min(150px, calc((100% - 20px) / 3)); min-height: 150px; }
