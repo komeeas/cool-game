@@ -17,7 +17,7 @@
       <header class="score">
         <div>
           <p class="coins"><img src="assets/coin.webp" alt="Монеты:" width="44" height="44"><span id="coins">0</span></p>
-          <p class="rates"><span id="income"></span><span id="click-value"></span></p>
+          <p class="rates"><span id="income"></span><span id="click-value"></span><span id="ingot-bonus"></span></p>
         </div>
         <button type="button" id="mute" class="icon-button" aria-pressed="false">
           <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -38,7 +38,9 @@
     <section class="panel" aria-label="Гача и коллекция">
       <div class="tabs" role="tablist">
         <button type="button" role="tab" id="tab-gacha" aria-controls="view-gacha" aria-selected="true">Гача</button>
-        <button type="button" role="tab" id="tab-team" aria-controls="view-team" aria-selected="false" tabindex="-1">Коллекция <span id="found"></span></button>
+        <button type="button" role="tab" id="tab-quests" aria-controls="view-quests" aria-selected="false" tabindex="-1">Задания<span class="badge" id="quest-badge" hidden></span></button>
+        <button type="button" role="tab" id="tab-team" aria-controls="view-team" aria-selected="false" tabindex="-1">Команда</button>
+        <button type="button" role="tab" id="tab-forge" aria-controls="view-forge" aria-selected="false" tabindex="-1">Плавка</button>
       </div>
 
       <div class="view" id="view-gacha" role="tabpanel" aria-labelledby="tab-gacha">
@@ -59,6 +61,7 @@
           <div class="pull-side">
             <button type="button" class="pull-button" data-pull="1"><span>1 капсула</span><b class="price"></b></button>
             <button type="button" class="pull-button" data-pull="10"><span>10 капсул</span><b class="price"></b></button>
+            <button type="button" class="token-button" id="use-tokens" hidden><span>За жетоны</span><b></b></button>
             <p id="pity"></p>
             <div class="bar" id="pity-bar" aria-hidden="true"></div>
           </div>
@@ -70,8 +73,44 @@
         <button type="button" class="text-button" id="reset">Начать заново</button>
       </div>
 
+      <div class="view" id="view-quests" role="tabpanel" aria-labelledby="tab-quests" hidden>
+        <div class="quests-head">
+          <p>За задания дают жетоны. Один жетон открывает одну капсулу.</p>
+          <button type="button" class="buy" id="claim-all">Забрать всё</button>
+        </div>
+        <h2>Поручения</h2>
+        <ul class="quests" id="orders"></ul>
+        <h2>Достижения</h2>
+        <ul class="quests" id="achievements"></ul>
+        <p id="achievements-done" hidden>Все достижения получены.</p>
+      </div>
+
       <div class="view" id="view-team" role="tabpanel" aria-labelledby="tab-team" hidden>
+        <h2>Найдено <span id="found"></span></h2>
         <ul class="collection" id="collection"></ul>
+      </div>
+
+      <div class="view" id="view-forge" role="tabpanel" aria-labelledby="tab-forge" hidden>
+        <div class="forge-head">
+          <svg viewBox="0 0 120 84" width="120" height="84" aria-hidden="true">
+            <g stroke="#0A1430" stroke-width="5" stroke-linejoin="round">
+              <path d="M34 8h36l10 30H24z" fill="#FFC629"/><path d="M70 8l14 6 12 28-16-4z" fill="#D99A00"/>
+              <path d="M14 40h40l10 34H4z" fill="#FFC629"/><path d="M66 40h40l10 34H56z" fill="#FFC629"/>
+            </g>
+            <path d="M40 17h20M22 50h20M74 50h20" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+          </svg>
+          <div>
+            <p class="forge-count" id="ingots"></p>
+            <p id="forge-now"></p>
+          </div>
+        </div>
+        <p id="forge-status"></p>
+        <div class="bar" id="forge-bar" aria-hidden="true"></div>
+        <button type="button" class="main-button" id="remelt"></button>
+        <div class="trade">
+          <div><h3>Сгорит</h3><ul><li>Монеты</li><li>Команда и уровни</li><li>Улучшения гачи</li><li>Поручения</li></ul></div>
+          <div><h3>Останется</h3><ul><li>Слитки и их бонус</li><li>Жетоны</li><li>Достижения</li><li>Имена найденных</li></ul></div>
+        </div>
       </div>
     </section>
   </main>
@@ -82,7 +121,7 @@
       <button type="button" class="ghost-button" id="skip">Открыть сразу</button>
       <div class="row" id="reveal-actions" hidden>
         <button type="button" class="main-button" id="take">Забрать</button>
-        <button type="button" class="again-button" id="again">Ещё раз <b class="price"></b></button>
+        <button type="button" class="again-button" id="again"><span id="again-label"></span><b class="price"></b></button>
       </div>
     </div>
     <p class="sr-only" id="reveal-live" aria-live="polite"></p>

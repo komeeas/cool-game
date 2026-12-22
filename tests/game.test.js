@@ -1,10 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CHARACTERS, OFFLINE, RANKS, UPGRADES } from '../src/config.js';
+import { ACHIEVEMENTS, CHARACTERS, OFFLINE, ORDERS, PRESTIGE, RANKS, UPGRADES } from '../src/config.js';
 import {
   advance, buyUpgrade, characterIncome, clickCoin, collectOffline, createState, levelMultiplier,
-  playerClickValue, pull, pullPrice, pullsToPity, rankOdds, restoreState, teamIncome, upgradeCost,
+  playerClickValue, pull, pullPrice, pullWithTokens, pullsToPity, rankOdds, restoreState, teamIncome, upgradeCost,
 } from '../src/game.js';
+import { earnedFor, ingotsFor, remelt } from '../src/prestige.js';
+import {
+  achievementView, claimAchievement, claimAll, claimOrder, fillOrders, orderView, readyCount,
+} from '../src/quests.js';
 import { formatNumber, formatPercent, formatDuration, plural } from '../src/format.js';
 
 const rich = () => Object.assign(createState(0), { coins: 1e15 });
@@ -16,7 +20,7 @@ test('клик даёт 1 монету без команды и больше с 
   assert.equal(clickCoin(s), 1);
   assert.equal(s.coins, 1);
   s.team.dragon = 1;
-  assert.equal(playerClickValue(s), Math.floor(1 + characterIncome('dragon', 1) * 0.1));
+  assert.equal(playerClickValue(s), Math.floor(1 + characterIncome(s, 'dragon') * 0.1));
 });
 
 test('в каждом ранге есть персонажи, id уникальны', () => {
@@ -183,4 +187,114 @@ test('формат чисел', () => {
   assert.equal(formatDuration(3700).replace(/\s/g, ' '), '1 ч 1 мин');
   assert.deepEqual([1, 2, 5, 11, 21, 112].map((v) => plural(v, 'капсула', 'капсулы', 'капсул')),
     ['капсула', 'капсулы', 'капсул', 'капсул', 'капсула', 'капсул']);
+});
+
+test('жетоны открывают капсулы, не тратят монеты и не поднимают цену', () => {
+  const s = Object.assign(createState(0), { tokens: 3 });
+  const price = pullPrice(s);
+  assert.equal(pullWithTokens(s, 4), null);
+  assert.equal(pullWithTokens(s, 0), null);
+  assert.equal(pullWithTokens(s, 3).length, 3);
+  assert.deepEqual([s.tokens, s.coins, s.pulls, s.pity, s.stats.capsules], [0, 0, 0, s.pity, 3]);
+  assert.equal(pullPrice(s), price);
+});
+
+test('поручения: три разных, награда один раз, на месте выполненного — новое', () => {
+  const s = createState(0);
+  fillOrders(s);
+  assert.equal(new Set(s.orders.map((o) => o.id)).size, 3);
+  s.orders[1] = { id: 'clicks', target: 2, from: 0 };
+  s.orders[0] = { id: 'dupes', target: 9, from: 0 };
+  s.orders[2] = { id: 'rare', target: 9, from: 0 };
+  assert.equal(claimOrder(s, 1), 0);
+  clickCoin(s); clickCoin(s); clickCoin(s);
+  assert.equal(orderView(s, s.orders[1]).value, 2);
+  assert.equal(readyCount(s), 1);
+  assert.equal(claimOrder(s, 1), 1);
+  assert.equal(s.tokens, 1);
+  assert.notEqual(s.orders[1].id, 'clicks');
+  assert.equal(orderView(s, s.orders[1]).value, 0);
+  assert.equal(claimOrder(s, 1), 0);
+});
+
+test('поручение на улучшения не выдаётся, когда всё куплено', () => {
+  for (const roll of [0, 0.5, 0.999]) {
+    const s = createState(0);
+    for (const u of UPGRADES) s.upgrades[u.id] = u.max;
+    fillOrders(s, () => roll);
+    assert.ok(!s.orders.some((o) => o.id === 'upgrades'));
+  }
+});
+
+test('достижения: ступени по порядку, лишнего не выдают, в конце цепочки null', () => {
+  for (const { id, tiers } of ACHIEVEMENTS) {
+    const s = createState(0);
+    tiers.forEach(([target], tier) => {
+      const v = achievementView(s, id);
+      assert.equal(v.tier, tier);
+      assert.equal(v.done, false, `${id} ${tier}`);
+      assert.equal(claimAchievement(s, id), 0);
+      if (id !== 'ranks' && tier > 0) assert.ok(target > tiers[tier - 1][0]);
+      s.achievements[id] += 1;
+    });
+    assert.equal(achievementView(s, id), null);
+    assert.equal(claimAchievement(s, id), 0);
+  }
+});
+
+test('«Забрать всё» выдаёт несколько ступеней сразу и больше ничего не оставляет', () => {
+  const s = createState(0);
+  fillOrders(s, () => 0);
+  s.stats.capsules = 100; s.orders = [];
+  const first = ACHIEVEMENTS.find((a) => a.id === 'capsules').tiers.slice(0, 2);
+  assert.equal(claimAll(s), first[0][1] + first[1][1]);
+  assert.equal(readyCount(s), 0);
+  assert.equal(claimAll(s), 0);
+});
+
+test('слитки: порог открытия и согласованность двух формул', () => {
+  assert.equal(ingotsFor(PRESTIGE.unlock - 1), 0);
+  assert.equal(ingotsFor(PRESTIGE.unlock), PRESTIGE.firstReward);
+  for (let n = PRESTIGE.firstReward + 1; n < 60; n += 1) {
+    assert.equal(ingotsFor(earnedFor(n) * 1.0001), n);
+    assert.equal(ingotsFor(earnedFor(n) * 0.9999), n - 1);
+  }
+});
+
+test('переплавка сбрасывает заход, но сохраняет постоянное', () => {
+  const s = createState(0);
+  assert.equal(remelt(s), 0);
+  Object.assign(s, { coins: 5e6, earned: PRESTIGE.unlock, pulls: 90, pity: 7, tokens: 2, team: { goose: 3, sock: 9 }, discovered: { goose: true, sock: true }, muted: true });
+  s.upgrades.luck = 5;
+  s.orders = [{ id: 'clicks', target: 1, from: 0 }, { id: 'dupes', target: 99, from: 0 }, { id: 'rare', target: 9, from: 0 }];
+  clickCoin(s);
+  const luckBefore = rankOdds(createState(0)).at(-1).chance;
+  assert.equal(remelt(s), PRESTIGE.firstReward);
+  assert.deepEqual([s.coins, s.earned, s.pulls, s.pity, s.team, s.upgrades.luck], [0, 0, 0, 0, {}, 0]);
+  assert.deepEqual([s.ingots, s.remelts, s.muted, s.stats.clicks], [3, 1, true, 1]);
+  assert.deepEqual(s.discovered, { goose: true, sock: true });
+  assert.ok(s.tokens > 2, 'готовые награды не пропали');
+  assert.equal(s.orders.length, 3);
+  assert.ok(s.orders.every((o) => orderView(s, o).value === 0));
+  assert.ok(rankOdds(s).at(-1).chance > luckBefore);
+  s.team.hamster = 1;
+  assert.ok(Math.abs(teamIncome(s) - 5 * 1.3) < 1e-9);
+});
+
+test('сохранение без заданий и слитков переносится без потерь', () => {
+  const old = { version: 1, coins: 1000, clicks: 321, pulls: 40, pity: 4, team: { sock: 10, cat: 2 }, upgrades: { luck: 3 }, lastSeen: 5, muted: false };
+  const s = restoreState(old, 10);
+  assert.deepEqual([s.coins, s.pulls, s.pity, s.upgrades.luck, s.ingots, s.tokens], [1000, 40, 4, 3, 0, 0]);
+  assert.deepEqual(s.team, { sock: 10, cat: 2 });
+  assert.deepEqual(s.discovered, { sock: true, cat: true });
+  assert.deepEqual([s.stats.clicks, s.stats.capsules, s.stats.dupes, s.stats.upgrades], [321, 40, 10, 3]);
+  assert.ok(s.earned > 1000);
+});
+
+test('битые поручения и достижения отбрасываются', () => {
+  const s = restoreState({ version: 1, stats: { clicks: 5 }, orders: [null, { id: 'nope', target: 1, from: 0 }, { id: 'clicks', target: 0, from: 0 }, { id: 'clicks', target: 9, from: 99 }, { id: 'clicks', target: 9, from: 1 }], achievements: { clicks: 99 }, ingots: -4 }, 1);
+  assert.deepEqual(s.orders, [{ id: 'clicks', target: 9, from: 1 }]);
+  assert.equal(achievementView(s, 'clicks'), null);
+  assert.equal(s.ingots, 0);
+  assert.ok(ORDERS.length > 3);
 });

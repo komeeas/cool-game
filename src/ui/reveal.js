@@ -1,9 +1,8 @@
 // Открытие капсул. Результат уже сохранён до анимации — закрыть окно безопасно.
 import { RANKS } from '../config.js';
-import { characterById, pullPrice } from '../game.js';
-import { formatNumber } from '../format.js';
+import { characterById } from '../game.js';
 import { sound } from '../sound.js';
-import { $, calmMotion, pinUrl, wait } from './dom.js';
+import { $, calmMotion, pinUrl, setText, wait } from './dom.js';
 
 const rankIndex = Object.fromEntries(RANKS.map((r, i) => [r.id, i]));
 
@@ -22,7 +21,10 @@ function capsule(result, index) {
     </div></li>`;
 }
 
-export function createReveal({ onAgain }) {
+/**
+ * again(state) описывает кнопку повтора: { label, price, enabled, run } или null, если повторить нельзя.
+ */
+export function createReveal() {
   const dialog = $('#reveal');
   const list = $('#drops');
   const actions = $('#reveal-actions');
@@ -52,7 +54,7 @@ export function createReveal({ onAgain }) {
   }
 
   $('#take').addEventListener('click', () => dialog.close());
-  again.addEventListener('click', () => onAgain(last.count));
+  again.addEventListener('click', () => last.next?.run());
   skip.addEventListener('click', finish);
   list.addEventListener('click', () => { if (!skip.hidden) finish(); });
   dialog.addEventListener('close', () => { run += 1; });
@@ -61,14 +63,17 @@ export function createReveal({ onAgain }) {
     isOpen: () => dialog.open,
     renderAffordable(state) {
       if (!dialog.open) return;
-      const price = pullPrice(state, last.count);
-      again.disabled = state.coins < price;
-      $('.price', again).textContent = formatNumber(price);
+      last.next = last.again(state);
+      again.hidden = !last.next;
+      if (!last.next) return;
+      again.disabled = !last.next.enabled;
+      setText($('#again-label'), last.next.label);
+      setText($('.price', again), last.next.price);
     },
-    async show(results, count) {
+    async show(results, repeat) {
       run += 1;
       const current = run;
-      last = { results, count };
+      last = { results, again: repeat, next: null };
       list.className = results.length === 1 ? 'single' : '';
       list.innerHTML = results.map(capsule).join('');
       actions.hidden = true;

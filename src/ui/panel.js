@@ -1,4 +1,4 @@
-// Правая панель: гача, улучшения и коллекция.
+// Правая панель: вкладки, гача с улучшениями и команда.
 import { CHARACTERS, RANKS, UPGRADES } from '../config.js';
 import {
   bonusChance, characterIncome, discountFactor, fusionChance, pityLimit, pullPrice, pullsToPity, rankOdds, upgradeCost,
@@ -15,7 +15,7 @@ const EFFECTS = {
   fusion: ['Шанс +2 уровней за дубль', (s) => formatPercent(fusionChance(s))],
 };
 
-export function createPanel({ onPull, onUpgrade, onPick }) {
+export function createPanel({ onPull, onTokens, onUpgrade, onPick, onTab }) {
   const tabs = [...document.querySelectorAll('[role=tab]')];
   function selectTab(tab) {
     for (const t of tabs) {
@@ -24,12 +24,13 @@ export function createPanel({ onPull, onUpgrade, onPick }) {
       t.tabIndex = active ? 0 : -1;
       $(`#${t.getAttribute('aria-controls')}`).hidden = !active;
     }
+    onTab();
   }
   tabs.forEach((tab, i) => {
     tab.addEventListener('click', () => selectTab(tab));
     tab.addEventListener('keydown', (e) => {
       if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-      const next = tabs[(i + 1) % tabs.length];
+      const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
       selectTab(next);
       next.focus();
     });
@@ -56,6 +57,9 @@ export function createPanel({ onPull, onUpgrade, onPick }) {
   const pullButtons = [...document.querySelectorAll('[data-pull]')].map((el) => ({ el, count: Number(el.dataset.pull) }));
   for (const { el, count } of pullButtons) el.addEventListener('click', () => onPull(count));
 
+  const tokenButton = $('#use-tokens');
+  tokenButton.addEventListener('click', () => onTokens());
+
   $('#collection').addEventListener('click', (e) => {
     const card = e.target.closest('button[data-id]');
     if (card) onPick(card.dataset.id);
@@ -81,6 +85,9 @@ export function createPanel({ onPull, onUpgrade, onPick }) {
         prices[count] = pullPrice(state, count);
         setText($('.price', el), formatNumber(prices[count]));
       }
+      tokenButton.hidden = state.tokens < 1;
+      setText($('b', tokenButton), formatNumber(state.tokens));
+
       const left = pullsToPity(state);
       setText($('#pity'), left === 1
         ? 'Следующая капсула — точно A или S'
@@ -102,14 +109,14 @@ export function createPanel({ onPull, onUpgrade, onPick }) {
       }
 
       const found = Object.keys(state.team).length;
-      setText($('#found'), `${found}/${CHARACTERS.length}`);
+      setText($('#found'), `${found} из ${CHARACTERS.length}`);
       $('#collection').innerHTML = [...CHARACTERS].reverse().map((c) => {
         const lv = state.team[c.id];
         const body = `<span class="card-rank">${c.rank}</span><img src="${pinUrl(c.id)}" alt="" loading="lazy">`;
         return lv
           ? `<li><button type="button" class="card" data-rank="${c.rank}" data-id="${c.id}">${body}
-              <strong>${c.name}</strong><span>Ур. ${lv} · ${formatNumber(characterIncome(c.id, lv))}/с</span></button></li>`
-          : `<li><div class="card locked" data-rank="${c.rank}">${body}<strong>Не найден</strong><span>Ранг ${c.rank}</span></div></li>`;
+              <strong>${c.name}</strong><span>Ур. ${lv} · ${formatNumber(characterIncome(state, c.id))}/с</span></button></li>`
+          : `<li><div class="card locked" data-rank="${c.rank}">${body}<strong>${state.discovered[c.id] ? c.name : 'Не найден'}</strong><span>${state.discovered[c.id] ? 'Найди снова' : `Ранг ${c.rank}`}</span></div></li>`;
       }).join('');
       renderAffordable(state);
     },

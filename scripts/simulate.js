@@ -1,8 +1,14 @@
 // Прогоняет игру ботом и печатает темп прохождения: npm run simulate
 import { CHARACTERS, UPGRADES } from '../src/config.js';
 import {
-  advance, buyUpgrade, clickCoin, createState, pull, pullPrice, teamIncome, upgradeCost,
+  advance, buyUpgrade, clickCoin, createState, pull, pullPrice, pullWithTokens, teamIncome, upgradeCost,
 } from '../src/game.js';
+import { ingotsFor, remelt } from '../src/prestige.js';
+import { claimAll, fillOrders } from '../src/quests.js';
+
+// Бот переплавляет монету, когда получит не меньше слитков, чем указано, и хотя бы половину от уже накопленных.
+// `npm run simulate -- --no-prestige` покажет игру без переплавок.
+const PRESTIGE_AT = process.argv.includes('--no-prestige') ? Infinity : 5;
 
 const CLICKS_PER_SECOND = 4;
 const RUNS = 40;
@@ -27,6 +33,7 @@ for (let run = 0; run < RUNS; run += 1) {
   const timers = {};
   const rng = rngFrom(run + 1);
   const seen = {};
+  fillOrders(state, rng);
   for (let s = 1; s <= MARKS.at(-1) * 60; s += 1) {
     // Первые 15 минут игрок активно кликает, дальше заглядывает на 10 секунд в минуту.
     if (s < 900 || s % 60 < 10) for (let i = 0; i < CLICKS_PER_SECOND; i += 1) clickCoin(state);
@@ -35,14 +42,21 @@ for (let run = 0; run < RUNS; run += 1) {
       const cost = upgradeCost(state, u.id);
       if (cost !== null && cost < pullPrice(state) * 4) buyUpgrade(state, u.id);
     }
+    claimAll(state, rng);
+    while (state.tokens > 0) for (const g of pullWithTokens(state, 1, rng)) seen[g.rank] ??= s / 60;
     for (let n = 0; n < 20; n += 1) {
       const got = pull(state, 1, rng);
       if (!got) break;
       for (const g of got) seen[g.rank] ??= s / 60;
     }
-    if (Object.keys(state.team).length === CHARACTERS.length) seen.all ??= s / 60;
+    if (Object.keys(state.discovered).length === CHARACTERS.length) seen.all ??= s / 60;
+    const gain = ingotsFor(state.earned);
+    if (gain >= PRESTIGE_AT && gain >= state.ingots / 2) {
+      remelt(state, rng);
+      seen[`#${state.remelts}`] = s / 60;
+    }
     const mark = MARKS.indexOf(s / 60);
-    if (mark >= 0) samples[mark].push({ pulls: state.pulls, income: teamIncome(state), team: Object.keys(state.team).length, ups: Object.values(state.upgrades).reduce((a, b) => a + b, 0) });
+    if (mark >= 0) samples[mark].push({ pulls: state.stats.capsules, ingots: state.ingots, earned: state.earned, stages: Object.values(state.achievements).reduce((a, b) => a + b, 0), income: teamIncome(state), team: Object.keys(state.team).length, ups: Object.values(state.upgrades).reduce((a, b) => a + b, 0) });
   }
   for (const [k, v] of Object.entries(seen)) (firsts[k] ??= []).push(v);
 }
@@ -54,6 +68,9 @@ console.table(MARKS.map((m, i) => ({
   'доход/с': Math.round(median(samples[i].map((x) => x.income))),
   'персонажей': median(samples[i].map((x) => x.team)),
   'улучшений': median(samples[i].map((x) => x.ups)),
+  'достижений': median(samples[i].map((x) => x.stages)),
+  'слитков': median(samples[i].map((x) => x.ingots)),
+  'слитков даст': ingotsFor(median(samples[i].map((x) => x.earned))),
 })));
-console.log('Первое появление, минуты:');
-console.table(Object.fromEntries(['F', 'E', 'D', 'C', 'B', 'A', 'S', 'all'].map((k) => [k, { 'медиана': +median(firsts[k] ?? [NaN]).toFixed(1), 'в прогонах': firsts[k]?.length ?? 0 }])));
+console.log('Первое появление, минуты (all — вся коллекция, #N — переплавка):');
+console.table(Object.fromEntries(['F', 'E', 'D', 'C', 'B', 'A', 'S', 'all', '#1', '#2', '#3', '#4', '#5', '#6'].map((k) => [k, { 'медиана': +median(firsts[k] ?? [NaN]).toFixed(1), 'в прогонах': firsts[k]?.length ?? 0 }])));

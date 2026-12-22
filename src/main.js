@@ -1,14 +1,24 @@
-import { advance, buyUpgrade, clickCoin, collectOffline, createState, pull } from './game.js';
+import {
+  advance, buyUpgrade, clickCoin, collectOffline, createState, pull, pullPrice, pullWithTokens,
+} from './game.js';
+import { formatNumber } from './format.js';
+import { ingotsFor, remelt } from './prestige.js';
+import { claimAchievement, claimAll, claimOrder, fillOrders } from './quests.js';
 import { claimTab, loadState, saveState } from './storage.js';
 import { setMuted, sound } from './sound.js';
-import { confirmReset, showCharacter, showOffline, showTabLost } from './ui/dialogs.js';
+import {
+  confirmRemelt, confirmReset, showCharacter, showOffline, showRemelted, showTabLost,
+} from './ui/dialogs.js';
 import { $ } from './ui/dom.js';
+import { createForge } from './ui/forge.js';
 import { createPanel } from './ui/panel.js';
+import { createQuests } from './ui/quests.js';
 import { createReveal } from './ui/reveal.js';
 import { createStage } from './ui/stage.js';
 
 const TICK_MS = 100;
 const SAVE_MS = 5000;
+const TOKEN_BATCH = 10; // жетонов за одно открытие
 const SLEEP_SECONDS = 300; // дольше — считаем, что компьютер спал, и начисляем офлайн-доход
 
 let state = loadState();
@@ -33,7 +43,9 @@ const stage = createStage({
 });
 
 const panel = createPanel({
+  onTab: () => renderTick(),
   onPull: doPull,
+  onTokens: doTokens,
   onUpgrade(id) {
     if (!buyUpgrade(state, id)) return;
     sound.buy();
@@ -43,25 +55,70 @@ const panel = createPanel({
   onPick: (id) => showCharacter(state, id),
 });
 
-const reveal = createReveal({ onAgain: doPull });
+const quests = createQuests({
+  onOrder: (index) => reward(claimOrder(state, index)),
+  onAchievement: (id) => reward(claimAchievement(state, id)),
+  onAll: () => reward(claimAll(state)),
+});
+
+const forge = createForge({
+  onRemelt: () => confirmRemelt(ingotsFor(state.earned), () => {
+    const gained = remelt(state);
+    if (!gained) return;
+    timers = {};
+    sound.remelt();
+    save();
+    renderAll();
+    stage.recast();
+    // Окно подтверждения закрывается этим же кликом, итог показываем после него.
+    setTimeout(() => { if (active) showRemelted(state, gained); }, 900);
+  }),
+});
+
+const reveal = createReveal();
+
+function reward(tokens) {
+  if (!tokens) return;
+  sound.reward();
+  save();
+  renderAll();
+}
 
 function doPull(count) {
   const results = pull(state, count);
   if (!results) return;
+  showCapsules(results, (s) => {
+    const price = pullPrice(s, count);
+    return { label: 'Ещё раз', price: formatNumber(price), enabled: s.coins >= price, run: () => doPull(count) };
+  });
+}
+
+function doTokens() {
+  const results = pullWithTokens(state, Math.min(TOKEN_BATCH, state.tokens));
+  if (!results) return;
+  showCapsules(results, (s) => (
+    s.tokens ? { label: 'Ещё за жетоны', price: formatNumber(s.tokens), enabled: true, run: doTokens } : null
+  ));
+}
+
+function showCapsules(results, again) {
   save();
   renderAll();
-  reveal.show(results, count);
+  reveal.show(results, again);
   reveal.renderAffordable(state);
 }
 
 function renderTick() {
   stage.renderNumbers(state);
   panel.renderAffordable(state);
+  quests.render(state);
+  forge.render(state);
   reveal.renderAffordable(state);
 }
 
 function renderAll() {
   stage.renderTeam(state);
+  stage.renderMetal(state);
   panel.render(state);
   renderTick();
 }
@@ -102,6 +159,7 @@ $('#mute').addEventListener('click', () => {
 $('#reset').addEventListener('click', () => confirmReset(() => {
   const { muted } = state;
   state = Object.assign(createState(), { muted });
+  fillOrders(state);
   timers = {};
   save();
   renderAll();
@@ -112,6 +170,7 @@ claimTab(() => {
   showTabLost();
 });
 
+fillOrders(state);
 renderMute();
 offline();
 renderAll();

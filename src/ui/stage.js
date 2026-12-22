@@ -1,7 +1,7 @@
 // Сцена: монета в центре, команда вокруг неё.
 import { CHARACTERS } from '../config.js';
-import { playerClickValue, teamIncome } from '../game.js';
-import { formatNumber } from '../format.js';
+import { ingotMultiplier, playerClickValue, teamIncome } from '../game.js';
+import { formatNumber, formatPercent } from '../format.js';
 import { $, calmMotion, pinUrl, setText } from './dom.js';
 
 const RING = 40.5; // радиус кольца, % от размера арены
@@ -79,9 +79,23 @@ export function createStage({ onClick, onPick }) {
     },
 
     renderNumbers(state) {
-      setText($('#coins'), formatNumber(state.coins));
+      setText($('#coins'), formatNumber(Math.floor(state.coins)));
       setText($('#income'), `${formatNumber(teamIncome(state))} в секунду`);
       setText($('#click-value'), `+${formatNumber(playerClickValue(state))} за клик`);
+      setText($('#ingot-bonus'), state.ingots ? `+${formatPercent(ingotMultiplier(state.ingots) - 1)} от слитков` : '');
+    },
+
+    /** После каждой переплавки монета из другого металла. */
+    renderMetal(state) {
+      document.documentElement.dataset.metal = String(state.remelts % 6);
+    },
+
+    recast() {
+      if (calmMotion()) return;
+      coin.firstElementChild.animate(
+        [{ transform: 'translateY(-120%) rotate(-220deg) scale(.4)' }, { transform: 'none' }],
+        { duration: 800, easing: 'cubic-bezier(.3, 1.4, .5, 1)' },
+      );
     },
 
     showHits(hits) {
