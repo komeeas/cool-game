@@ -1,0 +1,38 @@
+// Все звуки синтезируются на лету, аудиофайлов нет.
+let ctx = null;
+let muted = false;
+
+export const setMuted = (value) => { muted = value; };
+
+function tone(freq, { at = 0, length = 0.12, volume = 0.08, type = 'sine', to = freq } = {}) {
+  if (muted) return;
+  ctx ??= new AudioContext();
+  if (ctx.state === 'suspended') ctx.resume();
+  const start = ctx.currentTime + at;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, start);
+  osc.frequency.exponentialRampToValueAtTime(to, start + length);
+  gain.gain.setValueAtTime(volume, start);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start(start);
+  osc.stop(start + length);
+}
+
+export const sound = {
+  coin() {
+    const f = 1150 + Math.random() * 120;
+    tone(f, { length: 0.07, volume: 0.05 });
+    tone(f * 1.5, { at: 0.035, length: 0.14, volume: 0.04 });
+  },
+  crank() { for (let i = 0; i < 4; i += 1) tone(180 + i * 25, { at: i * 0.07, length: 0.05, type: 'square', volume: 0.03 }); },
+  buy() { tone(520, { length: 0.09, type: 'triangle' }); tone(780, { at: 0.08, length: 0.16, type: 'triangle' }); },
+  /** Чем выше ранг (0–6), тем длиннее фанфара. */
+  open(rank) {
+    tone(260, { length: 0.08, to: 520, type: 'triangle', volume: 0.07 });
+    const notes = [523, 659, 784, 1047, 1319, 1568, 2093].slice(0, rank < 2 ? 1 : rank + 1);
+    notes.forEach((f, i) => tone(f, { at: 0.06 + i * 0.07, length: i === notes.length - 1 ? 0.5 : 0.16, type: 'triangle', volume: 0.05 }));
+  },
+};
