@@ -1,0 +1,12 @@
+{
+  "name": "cool-game",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/serve.js",
+    "test": "node --test tests/*.test.js",
+    "simulate": "node scripts/simulate.js"
+  },
+  "engines": { "node": ">=20" }
+}
