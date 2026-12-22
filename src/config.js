@@ -36,10 +36,38 @@ export const CHARACTERS = [
   { id: 'goldfish', rank: 'S', name: 'Золотая Рыбка', power: 3000, interval: 1, note: 'Все три желания уже потратила на тебя.' },
 ];
 
+/**
+ * Числа способностей. Способность работает, пока персонаж в команде, и не зависит от уровня.
+ * Правила и описания — в src/abilities.js, описания подставляют эти же числа.
+ */
+export const ABILITIES = {
+  sock: { perMember: 0.01 }, // доход команды за каждого персонажа
+  rock: { offline: 0.1 }, // прибавка к доле офлайн-дохода
+  mushroom: { ranks: ['F', 'E', 'D'], boost: 0.5 },
+  frog: { click: 0.2 },
+  hamster: { every: 30, seconds: 3 }, // раз в every секунд отдаёт доход команды за seconds секунд
+  owl: { from: 21, to: 6, boost: 0.25 }, // часы по времени игрока
+  hedgehog: { shorter: 0.2 },
+  cat: { discount: 0.08 },
+  goose: { chance: 0.1, power: 10 },
+  penguin: { ranks: ['B', 'A', 'S'], boost: 0.15 },
+  octopus: { every: 8, power: 8 },
+  robot: { faster: 0.1 },
+  dragon: { ingots: 0.2 },
+  goldfish: { luck: 3 },
+};
+
 /** Дубликат поднимает уровень. На этих уровнях доход дополнительно удваивается. */
 export const LEVEL_MILESTONES = [5, 10, 25, 50, 100, 200];
 
-export const PULL_PRICE = { base: 25, scale: 6, exponent: 3.2 };
+export const PULL_PRICE = { base: 25, scale: 4.5, exponent: 3.6 };
+
+/**
+ * Номер баланса записывается в сохранение. Старые сохранения пересчитываются по LEGACY_ECONOMY,
+ * чтобы у тех, кто уже играет, не подскочила цена капсулы и не отодвинулась переплавка.
+ */
+export const ECONOMY = 2;
+export const LEGACY_ECONOMY = { scale: 6, exponent: 3.2, unlock: 15e6 };
 
 /** Клик игрока: 1 монета + доля от дохода команды в секунду. */
 export const CLICK_TEAM_SHARE = 0.1;
@@ -86,4 +114,4 @@ export const ACHIEVEMENTS = [
  * firstReward слитков, дальше firstReward * (заработано / unlock) ^ exponent.
  * Каждый слиток навсегда даёт +incomePerIngot к доходу, каждая переплавка — +1 к удаче.
  */
-export const PRESTIGE = { unlock: 15e6, firstReward: 3, exponent: 1 / 3, incomePerIngot: 0.1, maxLuck: 10 };
+export const PRESTIGE = { unlock: 30e6, firstReward: 3, exponent: 1 / 3, incomePerIngot: 0.1, maxLuck: 10 };

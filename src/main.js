@@ -1,8 +1,9 @@
 import {
   advance, buyUpgrade, clickCoin, collectOffline, createState, pull, pullPrice, pullWithTokens,
 } from './game.js';
+import { isNight } from './abilities.js';
 import { formatNumber } from './format.js';
-import { ingotsFor, remelt } from './prestige.js';
+import { remelt, remeltGain } from './prestige.js';
 import { claimAchievement, claimAll, claimOrder, fillOrders } from './quests.js';
 import { claimTab, loadState, saveState } from './storage.js';
 import { setMuted, sound } from './sound.js';
@@ -34,10 +35,10 @@ const save = () => {
 
 const stage = createStage({
   onClick() {
-    const value = clickCoin(state);
-    sound.coin();
+    const click = clickCoin(state);
+    sound.coin(click.big);
     renderTick();
-    return value;
+    return click;
   },
   onPick: (id) => showCharacter(state, id),
 });
@@ -62,7 +63,7 @@ const quests = createQuests({
 });
 
 const forge = createForge({
-  onRemelt: () => confirmRemelt(ingotsFor(state.earned), () => {
+  onRemelt: () => confirmRemelt(remeltGain(state), () => {
     const gained = remelt(state);
     if (!gained) return;
     timers = {};
@@ -109,6 +110,7 @@ function showCapsules(results, again) {
 }
 
 function renderTick() {
+  state.night = isNight(new Date().getHours());
   stage.renderNumbers(state);
   panel.renderAffordable(state);
   quests.render(state);
@@ -132,7 +134,7 @@ function renderMute() {
 
 function offline() {
   const result = collectOffline(state);
-  if (result.amount > 0) showOffline(result);
+  if (result.amount > 0) showOffline(state, result);
 }
 
 function tick() {

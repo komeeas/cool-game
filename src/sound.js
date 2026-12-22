@@ -22,7 +22,8 @@ function tone(freq, { at = 0, length = 0.12, volume = 0.08, type = 'sine', to = 
 }
 
 export const sound = {
-  coin() {
+  coin(big) {
+    if (big) tone(520, { length: 0.25, to: 1560, type: 'triangle', volume: 0.07 });
     const f = 1150 + Math.random() * 120;
     tone(f, { length: 0.07, volume: 0.05 });
     tone(f * 1.5, { at: 0.035, length: 0.14, volume: 0.04 });

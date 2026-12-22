@@ -1,5 +1,6 @@
+import { ABILITY_TEXT, offlineRate } from '../abilities.js';
 import { PRESTIGE } from '../config.js';
-import { characterById, characterIncome, clickPower, ingotMultiplier, nextMilestone, prestigeLuck } from '../game.js';
+import { characterById, characterIncome, clickInterval, clickPower, ingotMultiplier, nextMilestone, prestigeLuck } from '../game.js';
 import { formatDuration, formatNumber, formatPercent, plural } from '../format.js';
 import { $, pinUrl } from './dom.js';
 
@@ -16,6 +17,8 @@ dialog.addEventListener('click', (e) => {
   if (e.target.closest('[data-close]')) dialog.close();
 });
 
+export const abilityBlock = (id) => `<div class="ability"><h3>${ABILITY_TEXT[id][0]}</h3><p>${ABILITY_TEXT[id][1]}</p></div>`;
+
 export function showCharacter(state, id) {
   const c = characterById[id];
   const level = state.team[id];
@@ -24,20 +27,21 @@ export function showCharacter(state, id) {
     <div class="profile" data-rank="${c.rank}"><span class="card-rank">${c.rank}</span><img src="${pinUrl(id)}" alt=""></div>
     <h2>${c.name}</h2>
     <p>${c.note}</p>
+    ${abilityBlock(id)}
     <dl>
       <div><dt>Уровень</dt><dd>${level}</dd></div>
       <div><dt>За клик</dt><dd>${formatNumber(clickPower(state, id))}</dd></div>
-      <div><dt>Клик раз в</dt><dd>${formatNumber(c.interval)} с</dd></div>
+      <div><dt>Клик раз в</dt><dd>${String(Number(clickInterval(state, id).toFixed(2))).replace('.', ',')} с</dd></div>
       <div><dt>Доход</dt><dd>${formatNumber(characterIncome(state, id))}/с</dd></div>
     </dl>
     <p class="muted">${next ? `На ${next} уровне доход удвоится. Уровень растёт за дубли.` : 'Все удвоения дохода получены.'}</p>
     <button type="button" class="main-button" data-close>Закрыть</button>`);
 }
 
-export function showOffline({ seconds, amount }) {
+export function showOffline(state, { seconds, amount }) {
   show(`
     <h2>Команда накликала ${formatNumber(amount)}</h2>
-    <p>Тебя не было ${formatDuration(seconds)}. Без присмотра персонажи работают вполсилы и не дольше 8 часов.</p>
+    <p>Тебя не было ${formatDuration(seconds)}. Без присмотра команда приносит ${formatPercent(offlineRate(state))} дохода, и не дольше 8 часов.</p>
     <button type="button" class="main-button" data-close>Продолжить</button>`);
 }
 

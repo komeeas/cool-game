@@ -1,5 +1,6 @@
 // Поручения и достижения. Прогресс поручения — разница счётчика с моментом выдачи.
 import { ACHIEVEMENTS, ACTIVE_ORDERS, CHARACTERS, ORDERS, RANKS, RARE_RANK, UPGRADES } from './config.js';
+import { orderFactor } from './abilities.js';
 import { formatNumber, plural } from './format.js';
 import { teamIncome } from './game.js';
 
@@ -47,7 +48,9 @@ function roundTarget(n) {
 }
 
 function orderTarget(state, def) {
-  return def.id === 'earned' ? roundTarget(Math.max(def.min, teamIncome(state) * def.seconds)) : def.target;
+  const factor = orderFactor(state);
+  if (def.id === 'earned') return roundTarget(Math.max(def.min, teamIncome(state) * def.seconds) * factor);
+  return Math.max(1, Math.round(def.target * factor));
 }
 
 /** Выдаёт недостающие поручения. avoid — тип, который только что выполнили. */
