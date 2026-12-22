@@ -61,7 +61,7 @@ export const ingotWord = (n) => plural(n, 'слиток', 'слитка', 'сл�
 export function confirmRemelt(gained, onConfirm) {
   show(`
     <h2>Переплавить монету?</h2>
-    <p>Монеты, команда и улучшения сгорят. Взамен навсегда: ${formatNumber(gained)} ${ingotWord(gained)}, это +${formatPercent(gained * PRESTIGE.incomePerIngot)} к доходу.</p>
+    <p>Монеты, команда и улучшения сгорят. Персонажи SS останутся, но с 1 уровня. Взамен навсегда: ${formatNumber(gained)} ${ingotWord(gained)}, это +${formatPercent(gained * PRESTIGE.incomePerIngot)} к доходу.</p>
     <div class="row">
       <button type="button" class="quiet-button" data-close autofocus>Пока нет</button>
       <button type="button" class="main-button" id="confirm-remelt" data-close>Переплавить</button>

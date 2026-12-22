@@ -103,7 +103,7 @@ test('показанные шансы совпадают с фактически
 
 test('удача поднимает шанс S и снижает шанс F', () => {
   const s = createState(0);
-  const [a, b] = [rankOdds(s, 0), rankOdds(s, 20)];
+  const [a, b] = [rankOdds(s, { luck: 0 }), rankOdds(s, { luck: 20 })];
   assert.ok(b[6].chance > a[6].chance && b[0].chance < a[0].chance);
 });
 
@@ -299,7 +299,7 @@ test('переплавка сбрасывает заход, но сохраня�
   s.upgrades.luck = 5;
   s.orders = [{ id: 'clicks', target: 1, from: 0 }, { id: 'dupes', target: 99, from: 0 }, { id: 'rare', target: 9, from: 0 }];
   clickCoin(s);
-  const luckBefore = rankOdds(createState(0)).at(-1).chance;
+  const luckBefore = rankOdds(createState(0))[6].chance;
   assert.equal(remelt(s), PRESTIGE.firstReward);
   assert.deepEqual([s.coins, s.earned, s.pulls, s.pity, s.team, s.upgrades.luck], [0, 0, 0, 0, {}, 0]);
   assert.deepEqual([s.ingots, s.remelts, s.muted, s.stats.clicks], [3, 1, true, 1]);
@@ -307,7 +307,7 @@ test('переплавка сбрасывает заход, но сохраня�
   assert.ok(s.tokens > 2, 'готовые награды не пропали');
   assert.equal(s.orders.length, 3);
   assert.ok(s.orders.every((o) => orderView(s, o).value === 0));
-  assert.ok(rankOdds(s).at(-1).chance > luckBefore);
+  assert.ok(rankOdds(s)[6].chance > luckBefore);
   s.team.hamster = 1;
   assert.ok(achievementMultiplier(s) > 1, 'готовые достижения забраны вместе с процентом');
   assert.ok(Math.abs(teamIncome(s) - 5 * 1.3 * 1.1 * achievementMultiplier(s)) < 1e-9); // 1.1 — запасы Хомяка

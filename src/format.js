@@ -29,6 +29,7 @@ export function formatPercent(share) {
 export function formatDuration(seconds) {
   const minutes = Math.floor(seconds / 60);
   const hours = Math.floor(minutes / 60);
+  if (hours >= 24) return `${Math.floor(hours / 24)}${NB}д${hours % 24 ? ` ${hours % 24}${NB}ч` : ''}`;
   if (hours === 0) return `${minutes}${NB}мин`;
   return `${hours}${NB}ч${minutes % 60 ? ` ${minutes % 60}${NB}мин` : ''}`;
 }

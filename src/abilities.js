@@ -15,6 +15,7 @@ export function hitBoost(state, id) {
   if (has(state, 'mushroom') && A.mushroom.ranks.includes(rankOf[id])) boost *= 1 + A.mushroom.boost;
   if (has(state, 'penguin') && A.penguin.ranks.includes(rankOf[id])) boost *= 1 + A.penguin.boost;
   if (has(state, 'owl') && state.night) boost *= 1 + A.owl.boost;
+  if (has(state, 'whale')) boost *= 1 + A.whale.boost;
   return boost;
 }
 
@@ -36,7 +37,9 @@ export const stashOf = (state, id) => (id === 'hamster' && has(state, 'hamster')
 
 export const isNight = (hour) => hour >= A.owl.from || hour < A.owl.to;
 
-export const offlineRate = (state) => OFFLINE.rate + (has(state, 'rock') ? A.rock.offline : 0);
+export const offlineRate = (state) => (
+  OFFLINE.rate + (has(state, 'rock') ? A.rock.offline : 0) + (has(state, 'bear') ? A.bear.offline : 0)
+);
 
 // ---------- Клик игрока ----------
 
@@ -51,6 +54,10 @@ export const bigClickPower = (state, number) => (
 
 export const capsulePriceFactor = (state) => (has(state, 'cat') ? 1 - A.cat.discount : 1);
 export const luckBonus = (state) => (has(state, 'goldfish') ? A.goldfish.luck : 0);
+export const upgradePriceFactor = (state) => (has(state, 'raccoon') ? 1 - A.raccoon.discount : 1);
+export const bonusCapsule = (state) => (has(state, 'otter') ? A.otter.bonus : 0);
+export const fusionBonus = (state) => (has(state, 'fox') ? A.fox.fusion : 0);
+export const rebirthTokens = (state) => (has(state, 'phoenix') ? A.phoenix.tokens : 0);
 export const orderFactor = (state) => (has(state, 'hedgehog') ? 1 - A.hedgehog.shorter : 1);
 export const ingotFactor = (state) => (has(state, 'dragon') ? 1 + A.dragon.ingots : 1);
 
@@ -74,4 +81,10 @@ export const ABILITY_TEXT = {
   robot: ['Разгон', `Вся команда кликает чаще: паузы короче на ${pct(A.robot.faster)}.`],
   dragon: ['Сокровищница', `Переплавка даёт на ${pct(A.dragon.ingots)} больше слитков. Дракон должен быть в команде.`],
   goldfish: ['Три желания', `+${A.goldfish.luck} к удаче: редкие персонажи выпадают чаще.`],
+  raccoon: ['Вторсырьё', `Улучшения гачи дешевле на ${pct(A.raccoon.discount)}.`],
+  otter: ['Карман под лапой', `+${pct(A.otter.bonus)} к шансу бесплатной капсулы.`],
+  fox: ['Теневой клон', `+${pct(A.fox.fusion)} к шансу получить за дубль сразу 2 уровня.`],
+  whale: ['Притяжение', `Вся команда зарабатывает на ${pct(A.whale.boost)} больше.`],
+  bear: ['Зимняя спячка', `Пока тебя нет, команда приносит ${pct(OFFLINE.rate + A.bear.offline)} дохода вместо ${pct(OFFLINE.rate)}. Вместе с Камнем ${pct(OFFLINE.rate + A.bear.offline + A.rock.offline)}.`],
+  phoenix: ['Из пепла', `После каждой переплавки приносит ${A.phoenix.tokens} ${plural(A.phoenix.tokens, 'жетон', 'жетона', 'жетонов')}.`],
 };

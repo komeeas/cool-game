@@ -1,7 +1,7 @@
 // Переплавка: сброс захода в обмен на постоянные слитки.
 import { PRESTIGE } from './config.js';
-import { ingotFactor } from './abilities.js';
-import { createState } from './game.js';
+import { ingotFactor, rebirthTokens } from './abilities.js';
+import { characterById, createState } from './game.js';
 import { claimAll, fillOrders } from './quests.js';
 
 const RUN_KEYS = ['coins', 'earned', 'pulls', 'pity', 'team', 'upgrades', 'orders'];
@@ -23,13 +23,21 @@ export function remeltGain(state) {
   return base ? Math.ceil(base * ingotFactor(state) - 1e-9) : 0;
 }
 
+/** SS не сгорают, но начинают заново с 1 уровня. */
+const survivors = (team) => Object.fromEntries(
+  Object.keys(team).filter((id) => characterById[id].rank === 'SS').map((id) => [id, 1]),
+);
+
 /** Переплавляет монету. Готовые награды забираются сами. Возвращает число слитков, 0 — ещё рано. */
 export function remelt(state, rng = Math.random) {
   const gained = remeltGain(state);
   if (gained < 1) return 0;
   claimAll(state, rng);
+  const team = survivors(state.team);
   const fresh = createState();
   for (const key of RUN_KEYS) state[key] = fresh[key];
+  state.team = team;
+  state.tokens += rebirthTokens(state);
   state.ingots += gained;
   state.remelts += 1;
   fillOrders(state, rng);

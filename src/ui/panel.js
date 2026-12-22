@@ -1,21 +1,26 @@
 // Правая панель: вкладки, гача с улучшениями и команда.
-import { CHARACTERS, RANKS, UPGRADES } from '../config.js';
+import { ABILITY_TEXT } from '../abilities.js';
+import { BANNER, CHARACTERS, RANKS, UPGRADES } from '../config.js';
 import {
-  bonusChance, characterIncome, discountFactor, fusionChance, pityLimit, pullPrice, pullsToPity, rankOdds, upgradeCost,
+  bonusChance, characterById, characterIncome, discountFactor, fusionChance, pityLimit, priceFactor, pullPrice,
+  pullsToPity, pullsToSS, rankOdds, upgradeCost,
 } from '../game.js';
-import { formatNumber, formatPercent, plural } from '../format.js';
+import { formatDuration, formatNumber, formatPercent, plural } from '../format.js';
 import { $, pinUrl, setText } from './dom.js';
 
 /** Как меняется эффект улучшения: [подпись, функция значения от состояния]. */
 const EFFECTS = {
-  luck: ['Шанс персонажа S', (s) => formatPercent(rankOdds(s).at(-1).chance)],
+  luck: ['Шанс персонажа S', (s) => formatPercent(rankOdds(s).find((o) => o.rank === 'S').chance)],
   discount: ['Скидка на капсулы', (s) => formatPercent(1 - discountFactor(s))],
-  pity: ['Капсул до A или S не больше', (s) => String(pityLimit(s))],
+  pity: ['Капсул до A или выше не больше', (s) => String(pityLimit(s))],
   bonus: ['Шанс бесплатной капсулы', (s) => formatPercent(bonusChance(s))],
   fusion: ['Шанс +2 уровней за дубль', (s) => formatPercent(fusionChance(s))],
 };
 
-export function createPanel({ onPull, onTokens, onUpgrade, onPick, onTab }) {
+const capsules = (n) => `${n} ${plural(n, 'капсулу', 'капсулы', 'капсул')}`;
+
+/** getBanner() возвращает баннер, который идёт сейчас. */
+export function createPanel({ getBanner, onPull, onTokens, onUpgrade, onPick, onTab }) {
   const tabs = [...document.querySelectorAll('[role=tab]')];
   function selectTab(tab) {
     for (const t of tabs) {
@@ -55,10 +60,45 @@ export function createPanel({ onPull, onTokens, onUpgrade, onPick, onTab }) {
   });
 
   const pullButtons = [...document.querySelectorAll('[data-pull]')].map((el) => ({ el, count: Number(el.dataset.pull) }));
-  for (const { el, count } of pullButtons) el.addEventListener('click', () => onPull(count));
+  for (const { el, count } of pullButtons) el.addEventListener('click', () => onPull(count, onBanner));
 
   const tokenButton = $('#use-tokens');
-  tokenButton.addEventListener('click', () => onTokens());
+  tokenButton.addEventListener('click', () => onTokens(onBanner));
+
+  let onBanner = false; // какие капсулы выбраны
+  let shown = null; // нарисованный баннер
+  let latest = null;
+  const modes = [[$('#mode-usual'), false], [$('#mode-banner'), true]];
+  for (const [button, value] of modes) {
+    button.addEventListener('click', () => {
+      onBanner = value;
+      for (const [other, mode] of modes) other.setAttribute('aria-pressed', String(mode === onBanner));
+      render(latest);
+      renderClock(latest);
+    });
+  }
+
+  function renderBanner(banner) {
+    shown = banner.id;
+    const hero = characterById[banner.ss];
+    $('#banner').dataset.banner = banner.id;
+    setText($('#banner-shift'), banner.name);
+    setText($('#banner-name'), hero.name);
+    $('#banner-hero').src = pinUrl(hero.id);
+    $('#banner-ability').innerHTML = `<b>${ABILITY_TEXT[hero.id][0]}.</b> ${ABILITY_TEXT[hero.id][1]}`;
+    $('#banner-featured').innerHTML = banner.featured.map((id) => {
+      const c = characterById[id];
+      return `<li data-rank="${c.rank}"><b>${c.rank}</b><img src="${pinUrl(id)}" alt="${c.name}"></li>`;
+    }).join('');
+    setText($('#banner-next'), `Следующий баннер: ${banner.next.name}, ${characterById[banner.next.ss].name}`);
+  }
+
+  /** Часы идут и без действий игрока: баннер может смениться прямо во время игры. */
+  function renderClock(state) {
+    const banner = getBanner();
+    if (banner.id !== shown) { renderBanner(banner); render(state); }
+    if (onBanner) setText($('#banner-time'), `Ещё ${formatDuration(Math.max(60, (banner.endsAt - Date.now()) / 1000))}`);
+  }
 
   $('#collection').addEventListener('click', (e) => {
     const card = e.target.closest('button[data-id]');
@@ -76,49 +116,65 @@ export function createPanel({ onPull, onTokens, onUpgrade, onPick, onTab }) {
     for (const { u, button } of rows) button.disabled = prices[u.id] === null || state.coins < prices[u.id];
   }
 
-  return {
-    renderAffordable,
+  function render(state) {
+    latest = state;
+    const banner = onBanner ? getBanner() : null;
+    $('#banner').hidden = !onBanner;
+    $('#machine').toggleAttribute('hidden', onBanner);
+    $('#pull').classList.toggle('on-banner', onBanner);
+    prices = {};
+    for (const { el, count } of pullButtons) {
+      prices[count] = pullPrice(state, count, banner);
+      setText($('.price', el), formatNumber(prices[count]));
+    }
+    tokenButton.hidden = state.tokens < 1;
+    tokenButton.disabled = state.tokens < priceFactor(banner);
+    setText($('span', tokenButton), onBanner ? `За жетоны, по ${BANNER.price} за капсулу` : 'За жетоны');
+    setText($('b', tokenButton), formatNumber(state.tokens));
 
-    render(state) {
-      prices = {};
-      for (const { el, count } of pullButtons) {
-        prices[count] = pullPrice(state, count);
-        setText($('.price', el), formatNumber(prices[count]));
-      }
-      tokenButton.hidden = state.tokens < 1;
-      setText($('b', tokenButton), formatNumber(state.tokens));
+    const left = pullsToPity(state);
+    setText($('#pity'), left === 1
+      ? 'Следующая капсула — точно A или выше'
+      : `A или выше точно выпадет за ${capsules(left)}`);
+    $('#pity-bar').style.setProperty('--fill', String(1 - (left - 1) / pityLimit(state)));
+    for (const id of ['#ss-pity', '#ss-pity-bar', '#banner-next']) $(id).hidden = !onBanner;
+    if (onBanner) {
+      const toSS = pullsToSS(state);
+      const { name } = characterById[banner.ss];
+      setText($('#ss-pity'), toSS === 1 ? `Следующая капсула — точно ${name}` : `${name} точно выпадет за ${capsules(toSS)}`);
+      $('#ss-pity-bar').style.setProperty('--fill', String(1 - (toSS - 1) / BANNER.pity));
+    }
+    rankOdds(state, { banner }).forEach((o, i) => {
+      oddsCells[i].parentElement.hidden = o.chance === 0;
+      setText(oddsCells[i], formatPercent(o.chance));
+    });
+    $('#odds').classList.toggle('wide', onBanner);
 
-      const left = pullsToPity(state);
-      setText($('#pity'), left === 1
-        ? 'Следующая капсула — точно A или S'
-        : `A или S точно выпадет за ${left} ${plural(left, 'капсулу', 'капсулы', 'капсул')}`);
-      $('#pity-bar').style.setProperty('--fill', String(1 - (left - 1) / pityLimit(state)));
-      rankOdds(state).forEach((o, i) => setText(oddsCells[i], formatPercent(o.chance)));
+    for (const { u, button, level, now } of rows) {
+      const lv = state.upgrades[u.id];
+      prices[u.id] = upgradeCost(state, u.id);
+      const value = EFFECTS[u.id][1];
+      const maxed = prices[u.id] === null;
+      setText(level, `${lv}/${u.max}`);
+      const next = maxed ? '' : ` → ${value({ ...state, upgrades: { ...state.upgrades, [u.id]: lv + 1 } })}`;
+      setText(now, value(state) + next);
+      setText(button, maxed ? 'Максимум' : formatNumber(prices[u.id]));
+      button.classList.toggle('maxed', maxed);
+      button.setAttribute('aria-label', maxed ? `${u.name}: максимум` : `Улучшить «${u.name}» за ${formatNumber(prices[u.id])}`);
+    }
 
-      for (const { u, button, level, now } of rows) {
-        const lv = state.upgrades[u.id];
-        prices[u.id] = upgradeCost(state, u.id);
-        const value = EFFECTS[u.id][1];
-        const maxed = prices[u.id] === null;
-        setText(level, `${lv}/${u.max}`);
-        const next = maxed ? '' : ` → ${value({ ...state, upgrades: { ...state.upgrades, [u.id]: lv + 1 } })}`;
-        setText(now, value(state) + next);
-        setText(button, maxed ? 'Максимум' : formatNumber(prices[u.id]));
-        button.classList.toggle('maxed', maxed);
-        button.setAttribute('aria-label', maxed ? `${u.name}: максимум` : `Улучшить «${u.name}» за ${formatNumber(prices[u.id])}`);
-      }
+    const found = Object.keys(state.team).length;
+    setText($('#found'), `${found} из ${CHARACTERS.length}`);
+    $('#collection').innerHTML = [...CHARACTERS].reverse().map((c) => {
+      const lv = state.team[c.id];
+      const body = `<span class="card-rank">${c.rank}</span><img src="${pinUrl(c.id)}" alt="" loading="lazy">`;
+      return lv
+        ? `<li><button type="button" class="card" data-rank="${c.rank}" data-id="${c.id}">${body}
+            <strong>${c.name}</strong><span>Ур. ${lv} · ${formatNumber(characterIncome(state, c.id))}/с</span></button></li>`
+        : `<li><div class="card locked" data-rank="${c.rank}">${body}<strong>${state.discovered[c.id] ? c.name : 'Не найден'}</strong><span>${state.discovered[c.id] ? 'Найди снова' : c.rank === 'SS' ? 'Только с баннера' : `Ранг ${c.rank}`}</span></div></li>`;
+    }).join('');
+    renderAffordable(state);
+  }
 
-      const found = Object.keys(state.team).length;
-      setText($('#found'), `${found} из ${CHARACTERS.length}`);
-      $('#collection').innerHTML = [...CHARACTERS].reverse().map((c) => {
-        const lv = state.team[c.id];
-        const body = `<span class="card-rank">${c.rank}</span><img src="${pinUrl(c.id)}" alt="" loading="lazy">`;
-        return lv
-          ? `<li><button type="button" class="card" data-rank="${c.rank}" data-id="${c.id}">${body}
-              <strong>${c.name}</strong><span>Ур. ${lv} · ${formatNumber(characterIncome(state, c.id))}/с</span></button></li>`
-          : `<li><div class="card locked" data-rank="${c.rank}">${body}<strong>${state.discovered[c.id] ? c.name : 'Не найден'}</strong><span>${state.discovered[c.id] ? 'Найди снова' : `Ранг ${c.rank}`}</span></div></li>`;
-      }).join('');
-      renderAffordable(state);
-    },
-  };
+  return { render, renderAffordable, renderClock };
 }

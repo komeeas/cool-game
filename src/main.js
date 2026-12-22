@@ -1,7 +1,8 @@
 import {
-  advance, buyUpgrade, clickCoin, collectOffline, createState, pull, pullPrice, pullWithTokens,
+  advance, buyUpgrade, clickCoin, collectOffline, createState, priceFactor, pull, pullPrice, pullWithTokens,
 } from './game.js';
 import { isNight } from './abilities.js';
+import { bannerAt } from './banners.js';
 import { formatNumber } from './format.js';
 import { remelt, remeltGain } from './prestige.js';
 import { claimAchievement, claimAll, claimOrder, fillOrders } from './quests.js';
@@ -19,7 +20,7 @@ import { createStage } from './ui/stage.js';
 
 const TICK_MS = 100;
 const SAVE_MS = 5000;
-const TOKEN_BATCH = 10; // жетонов за одно открытие
+const TOKEN_BATCH = 10; // капсул за одно открытие
 const SLEEP_SECONDS = 300; // дольше — считаем, что компьютер спал, и начисляем офлайн-доход
 
 let state = loadState();
@@ -43,7 +44,10 @@ const stage = createStage({
   onPick: (id) => showCharacter(state, id),
 });
 
+const getBanner = () => bannerAt(Date.now());
+
 const panel = createPanel({
+  getBanner,
   onTab: () => renderTick(),
   onPull: doPull,
   onTokens: doTokens,
@@ -85,20 +89,22 @@ function reward(tokens) {
   renderAll();
 }
 
-function doPull(count) {
-  const results = pull(state, count);
+function doPull(count, onBanner) {
+  const results = pull(state, count, Math.random, onBanner ? getBanner() : null);
   if (!results) return;
   showCapsules(results, (s) => {
-    const price = pullPrice(s, count);
-    return { label: 'Ещё раз', price: formatNumber(price), enabled: s.coins >= price, run: () => doPull(count) };
+    const price = pullPrice(s, count, onBanner ? getBanner() : null);
+    return { label: 'Ещё раз', price: formatNumber(price), enabled: s.coins >= price, run: () => doPull(count, onBanner) };
   });
 }
 
-function doTokens() {
-  const results = pullWithTokens(state, Math.min(TOKEN_BATCH, state.tokens));
+function doTokens(onBanner) {
+  const banner = onBanner ? getBanner() : null;
+  const price = priceFactor(banner);
+  const results = pullWithTokens(state, Math.min(TOKEN_BATCH, Math.floor(state.tokens / price)), Math.random, banner);
   if (!results) return;
   showCapsules(results, (s) => (
-    s.tokens ? { label: 'Ещё за жетоны', price: formatNumber(s.tokens), enabled: true, run: doTokens } : null
+    s.tokens >= price ? { label: 'Ещё за жетоны', price: formatNumber(s.tokens), enabled: true, run: () => doTokens(onBanner) } : null
   ));
 }
 
@@ -112,6 +118,7 @@ function showCapsules(results, again) {
 function renderTick() {
   state.night = isNight(new Date().getHours());
   stage.renderNumbers(state);
+  panel.renderClock(state);
   panel.renderAffordable(state);
   quests.render(state);
   forge.render(state);

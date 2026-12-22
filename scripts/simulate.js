@@ -1,7 +1,8 @@
 // Прогоняет игру ботом и печатает темп прохождения: npm run simulate
-import { CHARACTERS, UPGRADES } from '../src/config.js';
+import { BANNER, CHARACTERS, UPGRADES } from '../src/config.js';
+import { bannerAt } from '../src/banners.js';
 import {
-  advance, buyUpgrade, clickCoin, createState, pull, pullPrice, pullWithTokens, teamIncome, upgradeCost,
+  advance, buyUpgrade, clickCoin, createState, pull, pullPrice, priceFactor, pullWithTokens, teamIncome, upgradeCost,
 } from '../src/game.js';
 import { ingotsFor, remelt, remeltGain } from '../src/prestige.js';
 import { claimAll, fillOrders } from '../src/quests.js';
@@ -9,6 +10,9 @@ import { claimAll, fillOrders } from '../src/quests.js';
 // Бот переплавляет монету, когда получит не меньше слитков, чем указано, и хотя бы половину от уже накопленных.
 // `npm run simulate -- --no-prestige` покажет игру без переплавок.
 const PRESTIGE_AT = process.argv.includes('--no-prestige') ? Infinity : 5;
+
+// `-- --banner`: как только в команде появится A, бот открывает только капсулы баннера.
+const BANNER_NOW = process.argv.includes('--banner') ? bannerAt(BANNER.start) : null;
 
 const CLICKS_PER_SECOND = 4;
 const RUNS = 40;
@@ -33,6 +37,7 @@ for (let run = 0; run < RUNS; run += 1) {
   const timers = {};
   const rng = rngFrom(run + 1);
   const seen = {};
+  const banner = () => (seen.A ? BANNER_NOW : null);
   fillOrders(state, rng);
   for (let s = 1; s <= MARKS.at(-1) * 60; s += 1) {
     // Первые 15 минут игрок активно кликает, дальше заглядывает на 10 секунд в минуту.
@@ -43,13 +48,13 @@ for (let run = 0; run < RUNS; run += 1) {
       if (cost !== null && cost < pullPrice(state) * 4) buyUpgrade(state, u.id);
     }
     claimAll(state, rng);
-    while (state.tokens > 0) for (const g of pullWithTokens(state, 1, rng)) seen[g.rank] ??= s / 60;
+    while (state.tokens >= priceFactor(banner())) for (const g of pullWithTokens(state, 1, rng, banner())) seen[g.rank] ??= s / 60;
     for (let n = 0; n < 20; n += 1) {
-      const got = pull(state, 1, rng);
+      const got = pull(state, 1, rng, banner());
       if (!got) break;
       for (const g of got) seen[g.rank] ??= s / 60;
     }
-    if (Object.keys(state.discovered).length === CHARACTERS.length) seen.all ??= s / 60;
+    if (CHARACTERS.every((c) => c.rank === 'SS' || state.discovered[c.id])) seen.all ??= s / 60;
     const gain = remeltGain(state);
     if (gain >= PRESTIGE_AT && gain >= state.ingots / 2) {
       remelt(state, rng);
@@ -72,5 +77,5 @@ console.table(MARKS.map((m, i) => ({
   'слитков': median(samples[i].map((x) => x.ingots)),
   'слитков даст': ingotsFor(median(samples[i].map((x) => x.earned))),
 })));
-console.log('Первое появление, минуты (all — вся коллекция, #N — переплавка):');
-console.table(Object.fromEntries(['F', 'E', 'D', 'C', 'B', 'A', 'S', 'all', '#1', '#2', '#3', '#4', '#5', '#6'].map((k) => [k, { 'медиана': +median(firsts[k] ?? [NaN]).toFixed(1), 'в прогонах': firsts[k]?.length ?? 0 }])));
+console.log('Первое появление, минуты (all — вся коллекция без SS, #N — переплавка):');
+console.table(Object.fromEntries(['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS', 'all', '#1', '#2', '#3', '#4', '#5', '#6'].map((k) => [k, { 'медиана': +median(firsts[k] ?? [NaN]).toFixed(1), 'в прогонах': firsts[k]?.length ?? 0 }])));
