@@ -3,7 +3,7 @@ import { CHARACTERS, UPGRADES } from '../src/config.js';
 import {
   advance, buyUpgrade, clickCoin, createState, pull, pullPrice, pullWithTokens, teamIncome, upgradeCost,
 } from '../src/game.js';
-import { ingotsFor, remelt } from '../src/prestige.js';
+import { ingotsFor, remelt, remeltGain } from '../src/prestige.js';
 import { claimAll, fillOrders } from '../src/quests.js';
 
 // Бот переплавляет монету, когда получит не меньше слитков, чем указано, и хотя бы половину от уже накопленных.
@@ -37,7 +37,7 @@ for (let run = 0; run < RUNS; run += 1) {
   for (let s = 1; s <= MARKS.at(-1) * 60; s += 1) {
     // Первые 15 минут игрок активно кликает, дальше заглядывает на 10 секунд в минуту.
     if (s < 900 || s % 60 < 10) for (let i = 0; i < CLICKS_PER_SECOND; i += 1) clickCoin(state);
-    advance(state, timers, 1);
+    advance(state, timers, 1, rng);
     for (const u of UPGRADES) {
       const cost = upgradeCost(state, u.id);
       if (cost !== null && cost < pullPrice(state) * 4) buyUpgrade(state, u.id);
@@ -50,7 +50,7 @@ for (let run = 0; run < RUNS; run += 1) {
       for (const g of got) seen[g.rank] ??= s / 60;
     }
     if (Object.keys(state.discovered).length === CHARACTERS.length) seen.all ??= s / 60;
-    const gain = ingotsFor(state.earned);
+    const gain = remeltGain(state);
     if (gain >= PRESTIGE_AT && gain >= state.ingots / 2) {
       remelt(state, rng);
       seen[`#${state.remelts}`] = s / 60;

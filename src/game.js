@@ -1,8 +1,13 @@
 // Правила игры без DOM: всё можно проверить тестами и прогнать в симуляции.
 import {
-  ACHIEVEMENTS, CHARACTERS, CLICK_TEAM_SHARE, LEVEL_MILESTONES, OFFLINE, ORDERS, PITY_RANK, PRESTIGE,
+  ACHIEVEMENTS, CHARACTERS, CLICK_TEAM_SHARE, ECONOMY, LEGACY_ECONOMY, LEVEL_MILESTONES, OFFLINE,
+  ORDERS, PITY_RANK, PRESTIGE,
   PULL_PRICE, RANKS, RARE_RANK, UPGRADES,
 } from './config.js';
+import {
+  bigClickPower, capsulePriceFactor, critAverage, hitBoost, intervalFactor, luckBonus, offlineRate, playerClickBoost,
+  rollCrits, stashOf,
+} from './abilities.js';
 
 export const SAVE_VERSION = 1;
 
@@ -18,6 +23,7 @@ const STATS = ['clicks', 'capsules', 'dupes', 'rare', 'upgrades', 'earned'];
 export function createState(now = Date.now()) {
   return {
     version: SAVE_VERSION,
+    economy: ECONOMY,
     // Сбрасывается при переплавке:
     coins: 0,
     earned: 0, // монет за этот заход
@@ -35,6 +41,8 @@ export function createState(now = Date.now()) {
     stats: Object.fromEntries(STATS.map((key) => [key, 0])),
     lastSeen: now,
     muted: false,
+    // Не сохраняется: игра обновляет это по часам игрока.
+    night: false,
   };
 }
 
@@ -45,6 +53,8 @@ export function restoreState(raw, now = Date.now()) {
   const num = (v) => (Number.isFinite(v) && v >= 0 ? v : 0);
   state.coins = num(raw.coins);
   for (const key of ['pulls', 'pity', 'tokens', 'ingots', 'remelts']) state[key] = Math.floor(num(raw[key]));
+  const legacy = raw.economy !== ECONOMY;
+  if (legacy) state.pulls = legacyPulls(state.pulls);
   for (const c of CHARACTERS) {
     const level = Math.floor(num(raw.team?.[c.id]));
     if (level > 0) state.team[c.id] = level;
@@ -52,7 +62,7 @@ export function restoreState(raw, now = Date.now()) {
   }
   for (const u of UPGRADES) state.upgrades[u.id] = Math.min(u.max, Math.floor(num(raw.upgrades?.[u.id])));
   if (raw.stats && typeof raw.stats === 'object') {
-    state.earned = num(raw.earned);
+    state.earned = num(raw.earned) * (legacy ? PRESTIGE.unlock / LEGACY_ECONOMY.unlock : 1);
     for (const key of STATS) state.stats[key] = num(raw.stats[key]);
   } else {
     // Сохранение до появления заданий: восстанавливаем счётчики из того, что известно.
@@ -60,7 +70,7 @@ export function restoreState(raw, now = Date.now()) {
     const levels = Object.values(state.team);
     Object.assign(state.stats, {
       clicks: Math.floor(num(raw.clicks)),
-      capsules: state.pulls,
+      capsules: Math.floor(num(raw.pulls)),
       dupes: Math.max(0, levels.reduce((a, b) => a + b, 0) - levels.length),
       upgrades: Object.values(state.upgrades).reduce((a, b) => a + b, 0),
       earned: state.earned,
@@ -78,6 +88,12 @@ export function restoreState(raw, now = Date.now()) {
   state.lastSeen = Number.isFinite(raw.lastSeen) ? Math.min(raw.lastSeen, now) : now;
   state.muted = raw.muted === true;
   return state;
+}
+
+/** Число покупок, при котором капсула по новой формуле стоит столько же, сколько стоила по старой. */
+function legacyPulls(pulls) {
+  const growth = (1 + pulls / LEGACY_ECONOMY.scale) ** (LEGACY_ECONOMY.exponent / PULL_PRICE.exponent);
+  return Math.floor((growth - 1) * PULL_PRICE.scale);
 }
 
 /** Сколько монет ушло на капсулы и улучшения. Скидка берётся текущая, поэтому это оценка снизу. */
@@ -108,40 +124,69 @@ export const nextMilestone = (level) => LEVEL_MILESTONES.find((m) => m > level) 
 
 /** Сколько монет персонаж из команды приносит за один свой клик. */
 export const clickPower = (state, id) => (
-  characterById[id].power * levelMultiplier(state.team[id]) * ingotMultiplier(state.ingots)
+  characterById[id].power * levelMultiplier(state.team[id]) * ingotMultiplier(state.ingots) * hitBoost(state, id)
 );
 
-export const characterIncome = (state, id) => clickPower(state, id) / characterById[id].interval;
+/** Секунд между кликами персонажа с учётом ускорения. */
+export const clickInterval = (state, id) => characterById[id].interval * intervalFactor(state);
+
+/** Средний доход от одних только кликов персонажа. */
+const hitIncome = (state, id) => (clickPower(state, id) * critAverage(id)) / clickInterval(state, id);
+
+const teamHitIncome = (state) => Object.keys(state.team).reduce((sum, id) => sum + hitIncome(state, id), 0);
+
+/** Средний доход персонажа в секунду. Хомяку засчитываются и его запасы. */
+export function characterIncome(state, id) {
+  const stash = stashOf(state, id);
+  return hitIncome(state, id) + (stash ? (teamHitIncome(state) * stash.seconds) / stash.every : 0);
+}
 
 export function teamIncome(state) {
   return Object.keys(state.team).reduce((sum, id) => sum + characterIncome(state, id), 0);
 }
 
-export const playerClickValue = (state) => Math.floor(1 + teamIncome(state) * CLICK_TEAM_SHARE);
+/** Обычный клик игрока, без ударов Осьминога. */
+export const playerClickValue = (state) => (
+  Math.floor((1 + teamIncome(state) * CLICK_TEAM_SHARE) * playerClickBoost(state))
+);
 
+/** Возвращает { value, big }: big — усиленный клик. */
 export function clickCoin(state) {
-  const value = playerClickValue(state);
-  earn(state, value);
   state.stats.clicks += 1;
-  return value;
+  const power = bigClickPower(state, state.stats.clicks);
+  const value = playerClickValue(state) * power;
+  earn(state, value);
+  return { value, big: power > 1 };
 }
 
 /**
  * Продвигает время на seconds. timers — несохраняемые таймеры персонажей.
- * Возвращает сделанные клики: [{ id, count, amount }].
+ * Возвращает сделанное: [{ id, count, amount, big }], big — крит Гуся или запасы Хомяка.
  */
-export function advance(state, timers, seconds) {
+export function advance(state, timers, seconds, rng = Math.random) {
   const hits = [];
   for (const id of Object.keys(state.team)) {
-    const { interval } = characterById[id];
+    const interval = clickInterval(state, id);
     const elapsed = (timers[id] ?? 0) + seconds;
     // Небольшой допуск, чтобы 10 шагов по 0,1 с давали ровно 1 секунду.
     const count = Math.floor(elapsed / interval + 1e-9);
     timers[id] = Math.max(0, elapsed - count * interval);
     if (count === 0) continue;
-    const amount = count * clickPower(state, id);
+    const { hits: weight, crit } = rollCrits(id, count, rng);
+    const amount = weight * clickPower(state, id);
     earn(state, amount);
-    hits.push({ id, count, amount });
+    hits.push({ id, count, amount, big: crit });
+  }
+  const stash = stashOf(state, 'hamster');
+  if (stash) {
+    const elapsed = (timers.stash ?? 0) + seconds;
+    const count = Math.floor(elapsed / stash.every + 1e-9);
+    timers.stash = Math.max(0, elapsed - count * stash.every);
+    if (count > 0) {
+      const amount = count * stash.seconds * teamHitIncome(state);
+      earn(state, amount);
+      hits.push({ id: 'hamster', count: 0, amount, big: true });
+    }
   }
   return hits;
 }
@@ -152,14 +197,18 @@ export function collectOffline(state, now = Date.now()) {
   state.lastSeen = now;
   if (away < OFFLINE.minSeconds) return { seconds: away, amount: 0 };
   const seconds = Math.min(away, OFFLINE.maxSeconds);
-  const amount = Math.floor(teamIncome(state) * seconds * OFFLINE.rate);
+  // Ночная прибавка Совы офлайн не действует: она только для тех, кто не спит.
+  const amount = Math.floor(teamIncome({ ...state, night: false }) * seconds * offlineRate(state));
   earn(state, amount);
   return { seconds, amount };
 }
 
 // ---------- Гача ----------
 
-export const discountFactor = (state) => (1 - upgradeById.discount.step) ** state.upgrades.discount;
+/** Доля от полной цены капсулы: улучшение «Скидка» и скидка Кота. */
+export const discountFactor = (state) => (
+  (1 - upgradeById.discount.step) ** state.upgrades.discount * capsulePriceFactor(state)
+);
 
 /** Цена следующих count капсул. Каждая следующая чуть дороже. */
 export function pullPrice(state, count = 1) {
@@ -175,9 +224,11 @@ function rankWeights(luck) {
   return RANKS.map((r, i) => r.weight * upgradeById.luck.step ** (i * luck));
 }
 
-/** Удача от улучшения и от переплавок. */
+/** Удача от улучшения, переплавок и Золотой Рыбки. */
 export const prestigeLuck = (remelts) => Math.min(PRESTIGE.maxLuck, remelts);
-export const totalLuck = (state) => state.upgrades.luck + prestigeLuck(state.remelts);
+export const totalLuck = (state) => (
+  state.upgrades.luck + prestigeLuck(state.remelts) + luckBonus(state)
+);
 
 /** Честные шансы обычной капсулы (без гаранта), в сумме 1. */
 export function rankOdds(state, luck = totalLuck(state)) {

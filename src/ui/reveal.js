@@ -1,5 +1,6 @@
 // Открытие капсул. Результат уже сохранён до анимации — закрыть окно безопасно.
 import { RANKS } from '../config.js';
+import { ABILITY_TEXT } from '../abilities.js';
 import { characterById } from '../game.js';
 import { sound } from '../sound.js';
 import { $, calmMotion, pinUrl, setText, wait } from './dom.js';
@@ -17,6 +18,7 @@ function capsule(result, index) {
       <img src="${pinUrl(result.id)}" alt="">
       <strong>${c.name}</strong>
       <span class="${result.isNew ? 'new' : ''}">${status}</span>
+      <p class="prize-ability"><b>${ABILITY_TEXT[result.id][0]}.</b> ${ABILITY_TEXT[result.id][1]}</p>
       ${extra ? `<em>${extra}</em>` : ''}
     </div></li>`;
 }

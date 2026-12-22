@@ -17,7 +17,7 @@ const seq = (...values) => { let i = 0; return () => values[i++ % values.length]
 
 test('клик даёт 1 монету без команды и больше с командой', () => {
   const s = createState(0);
-  assert.equal(clickCoin(s), 1);
+  assert.deepEqual(clickCoin(s), { value: 1, big: false });
   assert.equal(s.coins, 1);
   s.team.dragon = 1;
   assert.equal(playerClickValue(s), Math.floor(1 + characterIncome(s, 'dragon') * 0.1));
@@ -48,8 +48,9 @@ test('гача списывает точную цену и не работает
 test('цена ×10 равна сумме десяти одиночных', () => {
   const a = rich();
   const b = rich();
-  pull(a, 10);
-  for (let i = 0; i < 10; i += 1) pull(b, 1);
+  // Всегда выпадает Носок: Кот посреди серии снизил бы цену следующих капсул.
+  pull(a, 10, seq(0));
+  for (let i = 0; i < 10; i += 1) pull(b, 1, seq(0));
   assert.equal(a.coins, b.coins);
 });
 
@@ -92,7 +93,8 @@ test('показанные шансы совпадают с фактически
   const n = 40000;
   const count = {};
   for (let i = 0; i < n; i += 1) {
-    s.pity = 0; s.pulls = 0; s.coins = 1e6;
+    // Команда пустая, чтобы Рыбка не меняла удачу посреди подсчёта.
+    s.pity = 0; s.pulls = 0; s.coins = 1e6; s.team = {};
     const [r] = pull(s, 1);
     count[r.rank] = (count[r.rank] ?? 0) + 1;
   }
@@ -142,13 +144,13 @@ test('скидка снижает цену капсулы', () => {
 test('персонажи кликают с заданным интервалом, мелкими и крупными шагами одинаково', () => {
   const run = (step, n) => {
     const s = createState(0);
-    s.team = { hamster: 1, rock: 3 };
+    s.team = { cat: 1, rock: 3 };
     const timers = {};
     for (let i = 0; i < n; i += 1) advance(s, timers, step);
     return s.coins;
   };
   assert.equal(run(0.1, 600), run(60, 1));
-  assert.equal(run(60, 1), 60 * 5 + 12 * 3 * levelMultiplier(3));
+  assert.equal(run(60, 1), 24 * 60 + 12 * 3 * levelMultiplier(3));
 });
 
 test('офлайн-доход: половина, не больше 8 часов, без начисления при переводе часов назад', () => {
@@ -194,7 +196,7 @@ test('жетоны открывают капсулы, не тратят моне
   const price = pullPrice(s);
   assert.equal(pullWithTokens(s, 4), null);
   assert.equal(pullWithTokens(s, 0), null);
-  assert.equal(pullWithTokens(s, 3).length, 3);
+  assert.equal(pullWithTokens(s, 3, seq(0)).length, 3);
   assert.deepEqual([s.tokens, s.coins, s.pulls, s.pity, s.stats.capsules], [0, 0, 0, s.pity, 3]);
   assert.equal(pullPrice(s), price);
 });
@@ -278,17 +280,30 @@ test('переплавка сбрасывает заход, но сохраня�
   assert.ok(s.orders.every((o) => orderView(s, o).value === 0));
   assert.ok(rankOdds(s).at(-1).chance > luckBefore);
   s.team.hamster = 1;
-  assert.ok(Math.abs(teamIncome(s) - 5 * 1.3) < 1e-9);
+  assert.ok(Math.abs(teamIncome(s) - 5 * 1.3 * 1.1) < 1e-9); // +10 % — запасы Хомяка
 });
 
 test('сохранение без заданий и слитков переносится без потерь', () => {
   const old = { version: 1, coins: 1000, clicks: 321, pulls: 40, pity: 4, team: { sock: 10, cat: 2 }, upgrades: { luck: 3 }, lastSeen: 5, muted: false };
   const s = restoreState(old, 10);
-  assert.deepEqual([s.coins, s.pulls, s.pity, s.upgrades.luck, s.ingots, s.tokens], [1000, 40, 4, 3, 0, 0]);
+  assert.deepEqual([s.coins, s.pity, s.upgrades.luck, s.ingots, s.tokens], [1000, 4, 3, 0, 0]);
   assert.deepEqual(s.team, { sock: 10, cat: 2 });
   assert.deepEqual(s.discovered, { sock: true, cat: true });
   assert.deepEqual([s.stats.clicks, s.stats.capsules, s.stats.dupes, s.stats.upgrades], [321, 40, 10, 3]);
   assert.ok(s.earned > 1000);
+});
+
+test('смена баланса не меняет цену капсулы и близость переплавки для старых сохранений', () => {
+  for (const pulls of [0, 1, 10, 100, 500, 3000]) {
+    const s = restoreState({ version: 1, pulls, earned: 7.5e6, stats: { capsules: pulls } }, 1);
+    const oldPrice = 25 * (1 + pulls / 6) ** 3.2;
+    const price = pullPrice(s);
+    assert.ok(price <= oldPrice + 1 && price > oldPrice * 0.6, `${pulls}: ${price} и ${oldPrice}`);
+    assert.equal(s.earned / PRESTIGE.unlock, 0.5);
+    assert.equal(s.stats.capsules, pulls);
+    const again = restoreState(JSON.parse(JSON.stringify(s)), 1);
+    assert.deepEqual([again.pulls, again.earned], [s.pulls, s.earned], 'пересчёт только один раз');
+  }
 });
 
 test('битые поручения и достижения отбрасываются', () => {

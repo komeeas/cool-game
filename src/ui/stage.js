@@ -1,5 +1,5 @@
 // Сцена: монета в центре, команда вокруг неё.
-import { CHARACTERS } from '../config.js';
+import { ABILITIES, CHARACTERS } from '../config.js';
 import { ingotMultiplier, playerClickValue, teamIncome } from '../game.js';
 import { formatNumber, formatPercent } from '../format.js';
 import { $, calmMotion, pinUrl, setText } from './dom.js';
@@ -14,10 +14,10 @@ export function createStage({ onClick, onPick }) {
   const floats = $('#floats');
   const pins = new Map();
 
-  function float(text, x, y, own) {
+  function float(text, x, y, kind = '') {
     if (document.hidden || floats.childElementCount >= MAX_FLOATS) return;
     const el = document.createElement('span');
-    el.className = own ? 'float float-own' : 'float';
+    el.className = `float ${kind}`;
     el.textContent = text;
     el.style.left = `${x}%`;
     el.style.top = `${y}%`;
@@ -26,12 +26,12 @@ export function createStage({ onClick, onPick }) {
   }
 
   function hitCoin(event) {
-    const value = onClick();
+    const { value, big } = onClick();
     const box = arena.getBoundingClientRect();
     const byPointer = event.type === 'pointerdown';
     const x = byPointer ? ((event.clientX - box.left) / box.width) * 100 : 50;
     const y = byPointer ? ((event.clientY - box.top) / box.height) * 100 : 42;
-    float(`+${formatNumber(value)}`, x + (Math.random() * 6 - 3), y - 3, true);
+    float(`+${formatNumber(value)}`, x + (Math.random() * 6 - 3), y - 3, big ? 'float-own float-big' : 'float-own');
     if (!calmMotion()) {
       const tilt = Math.max(-1, Math.min(1, (x - 50) / 25)) * 7;
       coin.firstElementChild.animate(
@@ -83,6 +83,8 @@ export function createStage({ onClick, onPick }) {
       setText($('#income'), `${formatNumber(teamIncome(state))} в секунду`);
       setText($('#click-value'), `+${formatNumber(playerClickValue(state))} за клик`);
       setText($('#ingot-bonus'), state.ingots ? `+${formatPercent(ingotMultiplier(state.ingots) - 1)} от слитков` : '');
+      const night = state.night && state.team.owl;
+      setText($('#night-bonus'), night ? `+${formatPercent(ABILITIES.owl.boost)} ночью` : '');
     },
 
     /** После каждой переплавки монета из другого металла. */
@@ -101,7 +103,7 @@ export function createStage({ onClick, onPick }) {
     showHits(hits) {
       if (document.hidden) return;
       const calm = calmMotion();
-      for (const { id, amount } of hits) {
+      for (const { id, amount, big } of hits) {
         const pin = pins.get(id);
         if (!pin) continue;
         if (!calm) {
@@ -111,7 +113,7 @@ export function createStage({ onClick, onPick }) {
             { duration: 240, easing: 'ease-out' },
           );
         }
-        float(`+${formatNumber(amount)}`, 50 + 25 * pin.dx, 50 + 25 * pin.dy, false);
+        float(`+${formatNumber(amount)}`, 50 + 25 * pin.dx, 50 + 25 * pin.dy, big ? 'float-big' : '');
       }
     },
   };
