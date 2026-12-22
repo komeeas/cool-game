@@ -1,6 +1,6 @@
 // Правила игры без DOM: всё можно проверить тестами и прогнать в симуляции.
 import {
-  ACHIEVEMENTS, CHARACTERS, CLICK_TEAM_SHARE, ECONOMY, LEGACY_ECONOMY, LEVEL_MILESTONES, OFFLINE,
+  ACHIEVEMENT_INCOME, ACHIEVEMENTS, CHARACTERS, CLICK_TEAM_SHARE, ECONOMY, LEGACY_ECONOMY, LEVEL_MILESTONES, OFFLINE,
   ORDERS, PITY_RANK, PRESTIGE,
   PULL_PRICE, RANKS, RARE_RANK, UPGRADES,
 } from './config.js';
@@ -116,6 +116,11 @@ function earn(state, amount) {
 /** Постоянный множитель дохода от слитков. */
 export const ingotMultiplier = (ingots) => 1 + ingots * PRESTIGE.incomePerIngot;
 
+/** Постоянный множитель дохода от полученных ступеней достижений. */
+export const achievementMultiplier = (state) => (
+  1 + ACHIEVEMENT_INCOME * Object.values(state.achievements).reduce((sum, tiers) => sum + tiers, 0)
+);
+
 export function levelMultiplier(level) {
   return level * 2 ** LEVEL_MILESTONES.filter((m) => level >= m).length;
 }
@@ -124,7 +129,8 @@ export const nextMilestone = (level) => LEVEL_MILESTONES.find((m) => m > level) 
 
 /** Сколько монет персонаж из команды приносит за один свой клик. */
 export const clickPower = (state, id) => (
-  characterById[id].power * levelMultiplier(state.team[id]) * ingotMultiplier(state.ingots) * hitBoost(state, id)
+  characterById[id].power * levelMultiplier(state.team[id])
+    * ingotMultiplier(state.ingots) * achievementMultiplier(state) * hitBoost(state, id)
 );
 
 /** Секунд между кликами персонажа с учётом ускорения. */

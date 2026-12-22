@@ -1,6 +1,6 @@
 // Сцена: монета в центре, команда вокруг неё.
 import { ABILITIES, CHARACTERS } from '../config.js';
-import { ingotMultiplier, playerClickValue, teamIncome } from '../game.js';
+import { achievementMultiplier, ingotMultiplier, playerClickValue, teamIncome } from '../game.js';
 import { formatNumber, formatPercent } from '../format.js';
 import { $, calmMotion, pinUrl, setText } from './dom.js';
 
@@ -83,6 +83,8 @@ export function createStage({ onClick, onPick }) {
       setText($('#income'), `${formatNumber(teamIncome(state))} в секунду`);
       setText($('#click-value'), `+${formatNumber(playerClickValue(state))} за клик`);
       setText($('#ingot-bonus'), state.ingots ? `+${formatPercent(ingotMultiplier(state.ingots) - 1)} от слитков` : '');
+      const achievements = achievementMultiplier(state) - 1;
+      setText($('#achievement-bonus'), achievements ? `+${formatPercent(achievements)} за достижения` : '');
       const night = state.night && state.team.owl;
       setText($('#night-bonus'), night ? `+${formatPercent(ABILITIES.owl.boost)} ночью` : '');
     },
