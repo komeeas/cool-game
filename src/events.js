@@ -30,12 +30,13 @@ export function catchEvent(state, id) {
 export function play(state, timers, seconds, rng = Math.random) {
   const hits = [];
   for (let left = seconds; left > 1e-9;) {
-    const step = Math.min(left, ...Object.values(state.effects));
+    const step = Math.min(left, state.adBoost || Infinity, ...Object.values(state.effects));
     hits.push(...advance(state, timers, step, rng));
     for (const id of Object.keys(state.effects)) {
       state.effects[id] -= step;
       if (state.effects[id] <= 1e-9) delete state.effects[id];
     }
+    state.adBoost = state.adBoost - step > 1e-9 ? state.adBoost - step : 0;
     left -= step;
   }
   return hits;

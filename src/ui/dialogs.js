@@ -269,10 +269,10 @@ export function showAbout({ cloud }) {
     <button type="button" class="main-button" data-close autofocus>Закрыть</button>`);
 }
 
-export function showAdReward(tokens) {
+export function showAdReward(state) {
   show(`
-    <h2>+${tokenWord(tokens)}</h2>
-    <p>Спасибо за просмотр. Открыть капсулы за жетоны можно на вкладке «Гача».</p>
+    <h2>Доход удвоен</h2>
+    <p>Осталось ${formatDuration(state.adBoost)}. Пока игра закрыта, время не тратится.</p>
     <button type="button" class="main-button" data-close autofocus>Хорошо</button>`);
 }
 
