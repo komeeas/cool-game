@@ -4,7 +4,7 @@ import { BPM, createScore, LOOP_BEATS } from './score.js';
 export const RATE = 24000; // для мягкого фона хватает, а памяти нужно вдвое меньше
 const BEAT = (60 / BPM) * RATE; // отсчётов в доле
 export const LOOP_FRAMES = Math.round(LOOP_BEATS * BEAT);
-const LEVEL = 0.02; // средняя громкость: тише звона монет
+const LEVEL = 0.014; // средняя громкость: тише звона монет
 const NOTES_PER_STEP = 24; // после стольких нот отдаём управление игре
 const ECHO = { delay: Math.round(BEAT * 1.5), feedback: 0.3, damp: 0.4 };
 

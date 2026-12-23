@@ -37,7 +37,7 @@ test('петля тихая, без перегруза и без щелчка н
     let power = 0;
     for (const x of data) { peak = Math.max(peak, Math.abs(x)); power += x * x; }
     assert.ok(peak < 0.3, `пик ${peak}`);
-    assert.ok(Math.abs(Math.sqrt(power / data.length) - 0.02) < 0.004);
+    assert.ok(Math.abs(Math.sqrt(power / data.length) - 0.014) < 0.003);
     assert.ok(Math.abs(data[0] - data.at(-1)) < 0.01);
   }
 });
