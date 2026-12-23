@@ -1,6 +1,6 @@
 // Правила игры без DOM: всё можно проверить тестами и прогнать в симуляции.
 import {
-  ACHIEVEMENT_INCOME, ACHIEVEMENTS, BANNER, CHARACTERS, CLICK_TEAM_SHARE, ECONOMY, LEGACY_ECONOMY, LEVEL_MILESTONES, OFFLINE,
+  ACHIEVEMENT_INCOME, ACHIEVEMENTS, BANNER, CHARACTERS, CLICK_TEAM_SHARE, ECONOMY, EVENTS, LEGACY_ECONOMY, LEVEL_MILESTONES, OFFLINE,
   ORDERS, PITY_RANK, PRESTIGE,
   PULL_PRICE, RANKS, RARE_RANK, UPGRADES,
 } from './config.js';
@@ -19,7 +19,7 @@ const rareIndex = rankIndex[RARE_RANK];
 const bannerIndex = rankIndex.SS;
 
 /** Счётчики за всё время; по ним считаются задания. */
-const STATS = ['clicks', 'capsules', 'dupes', 'rare', 'upgrades', 'earned'];
+const STATS = ['clicks', 'capsules', 'dupes', 'rare', 'upgrades', 'earned', 'events'];
 
 export function createState(now = Date.now()) {
   return {
@@ -45,6 +45,7 @@ export function createState(now = Date.now()) {
     muted: false,
     // Не сохраняется: игра обновляет это по часам игрока.
     night: false,
+    effects: {}, // усиления от событий: id -> сколько секунд осталось
   };
 }
 
@@ -109,7 +110,7 @@ function spentCoins(state) {
 
 // ---------- Персонажи и доход ----------
 
-function earn(state, amount) {
+export function earn(state, amount) {
   state.coins += amount;
   state.earned += amount;
   state.stats.earned += amount;
@@ -129,10 +130,13 @@ export function levelMultiplier(level) {
 
 export const nextMilestone = (level) => LEVEL_MILESTONES.find((m) => m > level) ?? null;
 
+const eventPower = (state, id, key) => (state.effects[id] > 0 ? EVENTS.kinds.find((e) => e.id === id)[key] : 1);
+
 /** Сколько монет персонаж из команды приносит за один свой клик. */
 export const clickPower = (state, id) => (
   characterById[id].power * levelMultiplier(state.team[id])
     * ingotMultiplier(state.ingots) * achievementMultiplier(state) * hitBoost(state, id)
+    * eventPower(state, 'gold', 'income')
 );
 
 /** Секунд между кликами персонажа с учётом ускорения. */
@@ -153,9 +157,12 @@ export function teamIncome(state) {
   return Object.keys(state.team).reduce((sum, id) => sum + characterIncome(state, id), 0);
 }
 
+/** Доход без временных усилений от событий: по нему считаются цели и награды. */
+export const steadyIncome = (state) => teamIncome({ ...state, effects: {} });
+
 /** Обычный клик игрока, без ударов Осьминога. */
 export const playerClickValue = (state) => (
-  Math.floor((1 + teamIncome(state) * CLICK_TEAM_SHARE) * playerClickBoost(state))
+  Math.floor((1 + teamIncome(state) * CLICK_TEAM_SHARE) * playerClickBoost(state) * eventPower(state, 'energy', 'click'))
 );
 
 /** Возвращает { value, big }: big — усиленный клик. */
@@ -206,7 +213,7 @@ export function collectOffline(state, now = Date.now()) {
   if (away < OFFLINE.minSeconds) return { seconds: away, amount: 0 };
   const seconds = Math.min(away, OFFLINE.maxSeconds);
   // Ночная прибавка Совы офлайн не действует: она только для тех, кто не спит.
-  const amount = Math.floor(teamIncome({ ...state, night: false }) * seconds * offlineRate(state));
+  const amount = Math.floor(steadyIncome({ ...state, night: false }) * seconds * offlineRate(state));
   earn(state, amount);
   return { seconds, amount };
 }

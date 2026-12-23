@@ -2,8 +2,9 @@
 import { BANNER, CHARACTERS, UPGRADES } from '../src/config.js';
 import { bannerAt } from '../src/banners.js';
 import {
-  advance, buyUpgrade, clickCoin, createState, pull, pullPrice, priceFactor, pullWithTokens, teamIncome, upgradeCost,
+  buyUpgrade, clickCoin, createState, pull, pullPrice, priceFactor, pullWithTokens, teamIncome, upgradeCost,
 } from '../src/game.js';
+import { catchEvent, nextDelay, pickEvent, play } from '../src/events.js';
 import { ingotsFor, remelt, remeltGain } from '../src/prestige.js';
 import { claimAll, fillOrders } from '../src/quests.js';
 
@@ -13,6 +14,10 @@ const PRESTIGE_AT = process.argv.includes('--no-prestige') ? Infinity : 5;
 
 // `-- --banner`: как только в команде появится A, бот открывает только капсулы баннера.
 const BANNER_NOW = process.argv.includes('--banner') ? bannerAt(BANNER.start) : null;
+
+// `-- --no-events` выключает случайные события. Пока игрок активен, он ловит большинство, потом немногие.
+const EVENTS_ON = !process.argv.includes('--no-events');
+const CATCHES = { active: 0.8, idle: 0.3 };
 
 const CLICKS_PER_SECOND = 4;
 const RUNS = 40;
@@ -39,10 +44,17 @@ for (let run = 0; run < RUNS; run += 1) {
   const seen = {};
   const banner = () => (seen.A ? BANNER_NOW : null);
   fillOrders(state, rng);
+  const eventRng = rngFrom(run + 1000);
+  let untilEvent = nextDelay(state, eventRng);
   for (let s = 1; s <= MARKS.at(-1) * 60; s += 1) {
     // Первые 15 минут игрок активно кликает, дальше заглядывает на 10 секунд в минуту.
     if (s < 900 || s % 60 < 10) for (let i = 0; i < CLICKS_PER_SECOND; i += 1) clickCoin(state);
-    advance(state, timers, 1, rng);
+    play(state, timers, 1, rng);
+    untilEvent -= 1;
+    if (EVENTS_ON && untilEvent <= 0) {
+      if (eventRng() < (s < 900 ? CATCHES.active : CATCHES.idle)) catchEvent(state, pickEvent(eventRng).id);
+      untilEvent = 5 + nextDelay(state, eventRng);
+    }
     for (const u of UPGRADES) {
       const cost = upgradeCost(state, u.id);
       if (cost !== null && cost < pullPrice(state) * 4) buyUpgrade(state, u.id);

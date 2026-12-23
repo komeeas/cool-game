@@ -2,7 +2,7 @@
 import { ACHIEVEMENTS, ACTIVE_ORDERS, CHARACTERS, ORDERS, RANKS, RARE_RANK, UPGRADES } from './config.js';
 import { orderFactor } from './abilities.js';
 import { formatNumber, plural } from './format.js';
-import { teamIncome } from './game.js';
+import { steadyIncome } from './game.js';
 
 const orderById = Object.fromEntries(ORDERS.map((o) => [o.id, o]));
 
@@ -31,9 +31,10 @@ const ACHIEVEMENT_RULES = {
   },
   level: { title: (n) => `Подними любого персонажа до ${n} уровня`, value: (s) => Math.max(0, ...Object.values(s.team)) },
   goose: { title: (n) => `Подними Гуся до ${n} уровня`, value: (s) => s.team.goose ?? 0 },
-  income: { title: (n) => `Доведи доход до ${formatNumber(n)} в секунду`, value: teamIncome },
+  income: { title: (n) => `Доведи доход до ${formatNumber(n)} в секунду`, value: steadyIncome },
   clicks: { title: (n) => `Кликни по монете ${times(n)}`, value: (s) => s.stats.clicks },
   upgrades: { title: (n) => `Купи ${upgrades(n)}`, value: (s) => s.stats.upgrades },
+  events: { title: (n) => `Поймай что-нибудь на лету ${times(n)}`, value: (s) => s.stats.events },
   remelts: { title: (n) => `Переплавь монету ${times(n)}`, value: (s) => s.remelts },
 };
 
@@ -49,7 +50,7 @@ function roundTarget(n) {
 
 function orderTarget(state, def) {
   const factor = orderFactor(state);
-  if (def.id === 'earned') return roundTarget(Math.max(def.min, teamIncome(state) * def.seconds) * factor);
+  if (def.id === 'earned') return roundTarget(Math.max(def.min, steadyIncome(state) * def.seconds) * factor);
   return Math.max(1, Math.round(def.target * factor));
 }
 
