@@ -1,5 +1,5 @@
 // Прогоняет игру ботом и печатает темп прохождения: npm run simulate
-import { BANNER, CHARACTERS, UPGRADES } from '../src/config.js';
+import { BANNER, CHARACTERS, SPECIAL_RANK, UPGRADES } from '../src/config.js';
 import { bannerAt } from '../src/banners.js';
 import {
   buyUpgrade, clickCoin, createState, pull, pullPrice, priceFactor, pullWithTokens, teamIncome, upgradeCost,
@@ -66,7 +66,7 @@ for (let run = 0; run < RUNS; run += 1) {
       if (!got) break;
       for (const g of got) seen[g.rank] ??= s / 60;
     }
-    if (CHARACTERS.every((c) => c.rank === 'SS' || state.discovered[c.id])) seen.all ??= s / 60;
+    if (CHARACTERS.every((c) => ['SS', SPECIAL_RANK].includes(c.rank) || state.discovered[c.id])) seen.all ??= s / 60;
     const gain = remeltGain(state);
     if (gain >= PRESTIGE_AT && gain >= state.ingots / 2) {
       remelt(state, rng);

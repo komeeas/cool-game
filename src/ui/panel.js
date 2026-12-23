@@ -1,6 +1,6 @@
 // Правая панель: вкладки, гача с улучшениями и команда.
 import { ABILITY_TEXT } from '../abilities.js';
-import { BANNER, CHARACTERS, RANKS, UPGRADES } from '../config.js';
+import { BANNER, CHARACTERS, DAILY, RANKS, SPECIAL_RANK, UPGRADES } from '../config.js';
 import {
   bonusChance, characterById, characterIncome, discountFactor, fusionChance, pityLimit, priceFactor, pullPrice,
   pullsToPity, pullsToSS, rankOdds, upgradeCost,
@@ -17,6 +17,7 @@ const EFFECTS = {
   fusion: ['Шанс +2 уровней за дубль', (s) => formatPercent(fusionChance(s))],
 };
 
+const HOW_TO_GET = { SS: 'Только с баннера', [SPECIAL_RANK]: `За ${DAILY.rewards.length} дней в игре` };
 const capsules = (n) => `${n} ${plural(n, 'капсулу', 'капсулы', 'капсул')}`;
 
 /** getBanner() возвращает баннер, который идёт сейчас. */
@@ -170,8 +171,8 @@ export function createPanel({ getBanner, onPull, onTokens, onUpgrade, onPick, on
       const body = `<span class="card-rank">${c.rank}</span><img src="${pinUrl(c.id)}" alt="" loading="lazy">`;
       return lv
         ? `<li><button type="button" class="card" data-rank="${c.rank}" data-id="${c.id}">${body}
-            <strong>${c.name}</strong><span>Ур. ${lv} · ${formatNumber(characterIncome({ ...state, effects: {} }, c.id))}/с</span></button></li>`
-        : `<li><div class="card locked" data-rank="${c.rank}">${body}<strong>${state.discovered[c.id] ? c.name : 'Не найден'}</strong><span>${state.discovered[c.id] ? 'Найди снова' : c.rank === 'SS' ? 'Только с баннера' : `Ранг ${c.rank}`}</span></div></li>`;
+            <strong>${c.name}</strong><span>${c.rank === SPECIAL_RANK ? `Дней ${state.days}` : `Ур. ${lv}`} · ${formatNumber(characterIncome({ ...state, effects: {} }, c.id))}/с</span></button></li>`
+        : `<li><div class="card locked" data-rank="${c.rank}">${body}<strong>${state.discovered[c.id] ? c.name : 'Не найден'}</strong><span>${state.discovered[c.id] ? 'Найди снова' : HOW_TO_GET[c.rank] ?? `Ранг ${c.rank}`}</span></div></li>`;
     }).join('');
     renderAffordable(state);
   }

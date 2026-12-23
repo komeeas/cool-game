@@ -8,6 +8,9 @@ const A = ABILITIES;
 
 // ---------- Доход команды ----------
 
+/** Прибавка Черепахи за сыгранные дни. */
+export const daysBonus = (state) => A.turtle.perDay * state.days;
+
 /** Во сколько раз сильнее бьёт персонаж id благодаря команде. */
 export function hitBoost(state, id) {
   let boost = 1;
@@ -15,6 +18,7 @@ export function hitBoost(state, id) {
   if (has(state, 'mushroom') && A.mushroom.ranks.includes(rankOf[id])) boost *= 1 + A.mushroom.boost;
   if (has(state, 'penguin') && A.penguin.ranks.includes(rankOf[id])) boost *= 1 + A.penguin.boost;
   if (has(state, 'owl') && state.night) boost *= 1 + A.owl.boost;
+  if (id === 'turtle') boost *= 1 + daysBonus(state);
   if (has(state, 'whale')) boost *= 1 + A.whale.boost;
   return boost;
 }
@@ -87,4 +91,5 @@ export const ABILITY_TEXT = {
   whale: ['Притяжение', `Вся команда зарабатывает на ${pct(A.whale.boost)} больше.`],
   bear: ['Зимняя спячка', `Пока тебя нет, команда приносит ${pct(OFFLINE.rate + A.bear.offline)} дохода вместо ${pct(OFFLINE.rate)}. Вместе с Камнем ${pct(OFFLINE.rate + A.bear.offline + A.rock.offline)}.`],
   phoenix: ['Из пепла', `После каждой переплавки приносит ${A.phoenix.tokens} ${plural(A.phoenix.tokens, 'жетон', 'жетона', 'жетонов')}.`],
+  turtle: ['Выслуга лет', `Зарабатывает на ${pct(A.turtle.perDay)} больше за каждый день, в который ты заходил в игру.`],
 };

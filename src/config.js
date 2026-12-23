@@ -13,6 +13,9 @@ export const RANKS = [
   { id: 'SS', weight: 0.03 },
 ];
 
+/** Особый ранг: в капсулах не выпадает, персонаж приходит за дни в игре. */
+export const SPECIAL_RANK = 'EX';
+
 /** Гарант выдаёт персонажа этого ранга или выше. */
 export const PITY_RANK = 'A';
 
@@ -41,6 +44,7 @@ export const CHARACTERS = [
   { id: 'whale', rank: 'SS', name: 'Космокит', power: 24000, interval: 3, note: 'Проплывал мимо планеты и увидел монету.' },
   { id: 'bear', rank: 'SS', name: 'Северный Медведь', power: 45000, interval: 5, note: 'Правит зимой. В основном лёжа.' },
   { id: 'phoenix', rank: 'SS', name: 'Феникс', power: 8500, interval: 1, note: 'Сгорает на работе. Каждый раз возвращается.' },
+  { id: 'turtle', rank: SPECIAL_RANK, name: 'Вечная Черепаха', power: 5000, interval: 5, note: 'Никуда не спешит. Помнит каждый твой день.' },
 ];
 
 /**
@@ -68,6 +72,7 @@ export const ABILITIES = {
   whale: { boost: 0.3 },
   bear: { offline: 0.4 }, // прибавка к доле офлайн-дохода
   phoenix: { tokens: 15 }, // жетонов после каждой переплавки
+  turtle: { perDay: 0.1 }, // к своему доходу за каждый сыгранный день
 };
 
 /** Дубликат поднимает уровень. На этих уровнях доход дополнительно удваивается. */
@@ -111,6 +116,11 @@ export const EVENTS = {
   ],
 };
 
+/** Награды за вход по дням, список идёт по кругу. Персонаж приходит один раз, дальше вместо него жетоны again. */
+export const DAILY = {
+  rewards: [{ tokens: 2 }, { tokens: 2 }, { tokens: 3 }, { tokens: 3 }, { tokens: 4 }, { tokens: 5 }, { character: 'turtle', again: 10 }],
+};
+
 /** Клик игрока: 1 монета + доля от дохода команды в секунду. */
 export const CLICK_TEAM_SHARE = 0.1;
 
@@ -141,7 +151,7 @@ export const RARE_RANK = 'C';
 /** Достижения: ступени [цель, награда в жетонах]. Не сбрасываются при переплавке. */
 export const ACHIEVEMENTS = [
   { id: 'capsules', tiers: [[25, 1], [100, 2], [300, 3], [1000, 5], [3000, 10]] },
-  { id: 'found', tiers: [[7, 1], [10, 1], [12, 2], [14, 5], [17, 5], [20, 10]] },
+  { id: 'found', tiers: [[7, 1], [10, 1], [12, 2], [14, 5], [17, 5], [20, 10], [21, 10]] },
   { id: 'ranks', tiers: RANKS.map((r, i) => [CHARACTERS.filter((c) => c.rank === r.id).length, Math.max(1, i - 1)]) },
   { id: 'level', tiers: [[5, 1], [10, 1], [25, 2], [50, 5], [100, 10]] },
   { id: 'goose', tiers: [[3, 1], [10, 3], [25, 5]] },

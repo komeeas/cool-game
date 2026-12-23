@@ -19,11 +19,19 @@
           <p class="coins"><img src="assets/coin.webp" alt="Монеты:" width="44" height="44"><span id="coins">0</span></p>
           <p class="rates"><span id="income"></span><span id="click-value"></span><span id="ingot-bonus"></span><span id="achievement-bonus"></span><span id="night-bonus"></span></p>
         </div>
+        <div class="stage-buttons">
         <button type="button" id="mute" class="icon-button" aria-pressed="false">
           <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z" fill="currentColor"/><path class="on" d="M16 9a4.2 4.2 0 0 1 0 6M18.8 6.2a8.2 8.2 0 0 1 0 11.6"/><path class="off" d="m16.5 9.5 5 5m0-5-5 5"/>
           </svg>
         </button>
+        <button type="button" id="daily" class="icon-button">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="4" y="9.5" width="16" height="10.5" rx="2"/><path d="M3 6.5h18v3H3zM12 6.5V20M12 6.2C10.500 2.500 6.500 2.700 7.200 5c.4 1.200 2.800 1.300 4.800 1.200 2 .1 4.400 0 4.800-1.200.7-2.300-3.300-2.500-4.800 1.200z"/>
+          </svg>
+          <span class="badge" id="daily-badge" hidden></span>
+        </button>
+        </div>
       </header>
       <div class="arena-box">
         <div class="arena" id="arena">
@@ -133,7 +141,7 @@
         <button type="button" class="main-button" id="remelt"></button>
         <div class="trade">
           <div><h3>Сгорит</h3><ul><li>Монеты</li><li>Команда и уровни</li><li>Улучшения гачи</li><li>Поручения</li></ul></div>
-          <div><h3>Останется</h3><ul><li>Слитки и их бонус</li><li>Жетоны</li><li>Достижения</li><li>Персонажи SS, но с 1 уровня</li></ul></div>
+          <div><h3>Останется</h3><ul><li>Слитки и их бонус</li><li>Жетоны</li><li>Достижения</li><li>Персонажи SS, но с 1 уровня</li><li>Черепаха и её дни</li></ul></div>
         </div>
       </div>
     </section>
