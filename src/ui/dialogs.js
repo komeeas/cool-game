@@ -6,6 +6,7 @@ import {
   prestigeLuck,
 } from '../game.js';
 import { formatDuration, formatNumber, formatPercent, plural } from '../format.js';
+import { lookById, looksOf, lookStatus, wornLook } from '../looks.js';
 import { $, pinUrl } from './dom.js';
 
 const dialog = $('#info');
@@ -38,13 +39,14 @@ function abilityBlock(id, state) {
   return `<div class="ability"><h3>${name}</h3><p>${text}</p>${now}</div>`;
 }
 
-export function showCharacter(state, id) {
+/** onLooks открывает облики персонажа. */
+export function showCharacter(state, id, onLooks) {
   const c = characterById[id];
   const level = state.team[id];
   const next = nextMilestone(level);
   const special = c.rank === SPECIAL_RANK;
   show(`
-    <div class="profile" data-rank="${c.rank}"><span class="card-rank">${c.rank}</span><img src="${pinUrl(id)}" alt=""></div>
+    <div class="profile" data-rank="${c.rank}"><span class="card-rank">${c.rank}</span><img src="${pinUrl(id, wornLook(state, id))}" alt=""></div>
     <h2>${c.name}</h2>
     <p>${c.note}</p>
     ${abilityBlock(id, state)}
@@ -55,7 +57,38 @@ export function showCharacter(state, id) {
       <div><dt>Доход</dt><dd>${formatNumber(characterIncome(state, id))}/с</dd></div>
     </dl>
     <p class="muted">${special ? 'Доход растёт с каждым новым днём в игре. При переплавке она остаётся с тобой.' : next ? `На ${next} уровне доход удвоится. Уровень растёт за дубли.` : 'Все удвоения дохода получены.'}</p>
+    ${looksOf(id).length ? '<button type="button" class="quiet-button wide" id="open-looks">Сменить облик</button>' : ''}
     <button type="button" class="main-button" data-close>Закрыть</button>`);
+  $('#open-looks')?.addEventListener('click', onLooks);
+}
+
+/** Примерка обликов одного персонажа: сначала показывает, потом предлагает купить или надеть. */
+export function showLooks(state, character, { look = wornLook(state, character), onBuy, onWear }) {
+  const c = characterById[character];
+  const worn = wornLook(state, character);
+  const again = (next) => showLooks(state, character, { look: next, onBuy, onWear });
+  const options = [null, ...looksOf(character).map((l) => l.id)];
+  const price = look && lookById[look].price;
+  const sale = look !== null && lookStatus(state, look) === 'sale';
+  const poor = sale && state.tokens < price;
+  const label = look === worn ? 'Надето' : sale ? `Купить за ${tokenWord(price)}` : 'Надеть';
+  show(`
+    <div class="profile" data-rank="${c.rank}"><span class="card-rank">${c.rank}</span><img src="${pinUrl(character, look)}" alt=""></div>
+    <h2>${c.name}</h2>
+    <div class="looks" role="group" aria-label="Облики">${options.map((id) => `
+      <button type="button" data-look="${id ?? ''}" aria-pressed="${id === look}">
+        <img src="${pinUrl(character, id)}" alt=""><strong>${id ? lookById[id].name : 'Обычный'}</strong>
+      </button>`).join('')}
+    </div>
+    <p class="muted">${sale ? `Облик останется навсегда. У тебя ${tokenWord(state.tokens)}${poor ? `, не хватает ${price - state.tokens}` : ''}.` : 'Облик меняет только вид, доход остаётся прежним.'}</p>
+    <button type="button" class="main-button" id="use-look" ${look === worn || poor ? 'disabled' : ''}>${label}</button>
+    <button type="button" class="text-button" data-close>Закрыть</button>`);
+  $(`[data-look="${look ?? ''}"]`, body).focus();
+  for (const button of body.querySelectorAll('[data-look]')) button.addEventListener('click', () => again(button.dataset.look || null));
+  $('#use-look').addEventListener('click', () => {
+    (sale ? onBuy : onWear)(look);
+    again(look);
+  });
 }
 
 export function showOffline(state, { seconds, amount }) {
@@ -68,7 +101,7 @@ export function showOffline(state, { seconds, amount }) {
 export function confirmReset(onConfirm) {
   show(`
     <h2>Начать заново?</h2>
-    <p>Пропадёт всё: монеты, персонажи, улучшения, жетоны, достижения и слитки. Вернуть их не получится.</p>
+    <p>Пропадёт всё: монеты, персонажи, улучшения, жетоны, облики, достижения и слитки. Вернуть их не получится.</p>
     <div class="row">
       <button type="button" class="main-button" data-close autofocus>Оставить</button>
       <button type="button" class="danger-button" id="confirm-reset" data-close>Стереть прогресс</button>

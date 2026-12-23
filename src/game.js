@@ -1,6 +1,6 @@
 // Правила игры без DOM: всё можно проверить тестами и прогнать в симуляции.
 import {
-  ACHIEVEMENT_INCOME, ACHIEVEMENTS, BANNER, CHARACTERS, CLICK_TEAM_SHARE, ECONOMY, EVENTS, LEGACY_ECONOMY, LEVEL_MILESTONES, OFFLINE,
+  ACHIEVEMENT_INCOME, ACHIEVEMENTS, BANNER, CHARACTERS, CLICK_TEAM_SHARE, ECONOMY, EVENTS, LEGACY_ECONOMY, LOOKS, LEVEL_MILESTONES, OFFLINE,
   ORDERS, PITY_RANK, PRESTIGE,
   PULL_PRICE, RANKS, RARE_RANK, UPGRADES,
 } from './config.js';
@@ -42,6 +42,8 @@ export function createState(now = Date.now()) {
     daysClaimed: 0, // за сколько из них получена награда
     lastDay: 0, // номер последнего сыгранного дня
     discovered: {}, // id персонажей, найденных хоть раз
+    looks: {}, // купленные облики
+    worn: {}, // id персонажа -> надетый облик
     achievements: Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, 0])), // полученных ступеней
     stats: Object.fromEntries(STATS.map((key) => [key, 0])),
     lastSeen: now,
@@ -69,6 +71,11 @@ export function restoreState(raw, now = Date.now()) {
     const level = Math.floor(num(raw.team?.[c.id]));
     if (level > 0) state.team[c.id] = level;
     if (level > 0 || raw.discovered?.[c.id] === true) state.discovered[c.id] = true;
+  }
+  for (const l of LOOKS) {
+    if (raw.looks?.[l.id] !== true) continue;
+    state.looks[l.id] = true;
+    if (raw.worn?.[l.character] === l.id) state.worn[l.character] = l.id;
   }
   for (const u of UPGRADES) state.upgrades[u.id] = Math.min(u.max, Math.floor(num(raw.upgrades?.[u.id])));
   if (raw.stats && typeof raw.stats === 'object') {

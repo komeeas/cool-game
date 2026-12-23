@@ -121,6 +121,18 @@ export const DAILY = {
   rewards: [{ tokens: 2 }, { tokens: 2 }, { tokens: 3 }, { tokens: 3 }, { tokens: 4 }, { tokens: 5 }, { character: 'turtle', again: 10 }],
 };
 
+/** Облики: другой вид персонажа за жетоны, на доход не влияют. Картинка: assets/looks/<id>.webp, 512×512. */
+export const LOOKS = [
+  { id: 'sock-gift', character: 'sock', name: 'Подарочный', price: 15 },
+  { id: 'rock-disco', character: 'rock', name: 'Диско-шар', price: 15 },
+  { id: 'frog-princess', character: 'frog', name: 'Царевна', price: 20 },
+  { id: 'hamster-space', character: 'hamster', name: 'Космонавт', price: 25 },
+  { id: 'cat-newyear', character: 'cat', name: 'Новогодний', price: 30 },
+  { id: 'goose-pirate', character: 'goose', name: 'Пират', price: 40 },
+  { id: 'octopus-dj', character: 'octopus', name: 'Диджей', price: 60 },
+  { id: 'dragon-ice', character: 'dragon', name: 'Ледяной', price: 90 },
+];
+
 /** Клик игрока: 1 монета + доля от дохода команды в секунду. */
 export const CLICK_TEAM_SHARE = 0.1;
 
