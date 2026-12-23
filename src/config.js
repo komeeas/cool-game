@@ -121,6 +121,23 @@ export const DAILY = {
   rewards: [{ tokens: 2 }, { tokens: 2 }, { tokens: 3 }, { tokens: 3 }, { tokens: 4 }, { tokens: 5 }, { character: 'turtle', again: 10 }],
 };
 
+/**
+ * Обучение: часть игры открывается, когда счётчик stat за всё время дошёл до from. Подсказки к
+ * ним лежат в src/ui/guide.js.
+ */
+export const GUIDE = [
+  { id: 'team', stat: 'capsules', from: 1 },
+  { id: 'upgrades', stat: 'capsules', from: 3 },
+  { id: 'quests', stat: 'capsules', from: 5 },
+  { id: 'daily', stat: 'capsules', from: 8 },
+  { id: 'banner', stat: 'capsules', from: 12 },
+  { id: 'looks', stat: 'capsules', from: 20 },
+  { id: 'forge', stat: 'earned', from: 1e6 },
+];
+
+/** Куда писать игрокам, показывается в окне «Об игре»: { text: 'me@example.com', url: 'mailto:me@example.com' }. */
+export const SUPPORT = null;
+
 /** Облики: другой вид персонажа за жетоны, на доход не влияют. Картинка: assets/looks/<id>.webp, 512×512. */
 export const LOOKS = [
   { id: 'sock-gift', character: 'sock', name: 'Подарочный', price: 15 },

@@ -8,7 +8,7 @@ import { gameVersion, PUBLIC, renderPage, root } from './site.js';
 const port = Number(process.env.PORT ?? 8000);
 const types = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.webp': 'image/webp', '.woff2': 'font/woff2',
+  '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2',
 };
 const allowed = [...PUBLIC.files, ...PUBLIC.dirs.map((dir) => dir + sep)];
 

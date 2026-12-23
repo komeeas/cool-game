@@ -1,9 +1,12 @@
-// Перенос сохранения кодом: MONETKA1:<сохранение в base64>:<контрольная сумма>.
+// Перенос сохранения кодом: KAPSULMON1:<сохранение в base64>:<контрольная сумма>.
 import { ECONOMY } from './config.js';
 import { restoreState } from './game.js';
 
-const PREFIX = 'MONETKA1';
-const PATTERN = new RegExp(`${PREFIX}:([A-Za-z0-9+/]+):([0-9a-f]{8})`);
+const PREFIX = 'KAPSULMON1';
+// Раньше игра называлась «Монетка», её коды тоже подходят.
+const NAMES = /KAPSULMON|MONETKA/;
+const KNOWN = /(?:KAPSULMON|MONETKA)1:/;
+const PATTERN = new RegExp(`${KNOWN.source}([A-Za-z0-9+/]+):([0-9a-f]{8})`);
 
 /** FNV-1a: ловит обрезанный или испорченный при копировании код, от подделки не защищает. */
 function checksum(text) {
@@ -27,8 +30,8 @@ export function exportCode(state, now = Date.now()) {
 export function readCode(text, now = Date.now()) {
   const compact = text.replace(/\s+/g, '');
   if (!compact) return { error: 'empty' };
-  if (!compact.includes('MONETKA')) return { error: 'unknown' };
-  if (!compact.includes(`${PREFIX}:`)) return { error: 'newer' };
+  if (!NAMES.test(compact)) return { error: 'unknown' };
+  if (!KNOWN.test(compact)) return { error: 'newer' };
   const [, body, sum] = compact.match(PATTERN) ?? [];
   if (!body || checksum(body) !== sum) return { error: 'broken' };
   let raw;

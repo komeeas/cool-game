@@ -34,8 +34,8 @@ test('переносы строк и текст вокруг кода не ме�
 
 test('испорченный код не загружается', () => {
   const code = exportCode(played());
-  const swapped = code.replace(/^(MONETKA1:.{40})(.)/, (_, head, c) => head + (c === 'A' ? 'B' : 'A'));
-  for (const bad of [code.slice(0, -1), code.slice(0, 200), code.slice(0, 60) + code.slice(61), swapped, 'MONETKA1:']) {
+  const swapped = code.replace(/^(KAPSULMON1:.{40})(.)/, (_, head, c) => head + (c === 'A' ? 'B' : 'A'));
+  for (const bad of [code.slice(0, -1), code.slice(0, 200), code.slice(0, 60) + code.slice(61), swapped, 'KAPSULMON1:']) {
     assert.deepEqual(readCode(bad), { error: 'broken' }, bad.slice(0, 80));
   }
   assert.deepEqual(readCode(code.slice(10)), { error: 'unknown' });
@@ -45,11 +45,17 @@ test('испорченный код не загружается', () => {
 
 test('код из более новой версии игры отклоняется', () => {
   assert.deepEqual(readCode(exportCode({ ...played(), economy: ECONOMY + 1 })), { error: 'newer' });
-  assert.deepEqual(readCode('MONETKA2:abc:00000000'), { error: 'newer' });
+  assert.deepEqual(readCode('KAPSULMON2:abc:00000000'), { error: 'newer' });
 });
 
 test('за время в пути начисляется обычный офлайн-доход', () => {
   const s = Object.assign(createState(0), { team: { cat: 1 } });
   const loaded = readCode(exportCode(s, 1e6), 1e6 + 3600e3).state;
   assert.equal(collectOffline(loaded, 1e6 + 3600e3).amount, Math.floor(teamIncome(s) * 3600 * 0.5));
+});
+
+test('код с прежним названием игры тоже загружается', () => {
+  const old = exportCode({ ...createState(), coins: 77 }).replace('KAPSULMON1:', 'MONETKA1:');
+  assert.equal(readCode(old).state.coins, 77);
+  assert.deepEqual(readCode('MONETKA1:abc:00000000'), { error: 'broken' });
 });

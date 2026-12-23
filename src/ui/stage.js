@@ -79,7 +79,6 @@ export function createStage({ onClick, onPick }) {
         pin.el.style.left = `${50 + RING * pin.dx}%`;
         pin.el.style.top = `${50 + RING * pin.dy}%`;
       });
-      $('#hint').hidden = owned.length > 0;
     },
 
     renderNumbers(state) {

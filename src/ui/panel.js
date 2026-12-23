@@ -33,11 +33,12 @@ export function createPanel({ getBanner, onPull, onTokens, onUpgrade, onPick, on
     }
     onTab();
   }
-  tabs.forEach((tab, i) => {
+  tabs.forEach((tab) => {
     tab.addEventListener('click', () => selectTab(tab));
     tab.addEventListener('keydown', (e) => {
       if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-      const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+      const open = tabs.filter((t) => !t.hidden);
+      const next = open[(open.indexOf(tab) + (e.key === 'ArrowRight' ? 1 : open.length - 1)) % open.length];
       selectTab(next);
       next.focus();
     });

@@ -2,11 +2,13 @@ import {
   buyUpgrade, clickCoin, collectOffline, createState, priceFactor, pull, pullPrice, pullWithTokens,
 } from './game.js';
 import { isNight } from './abilities.js';
+import { EVENTS } from './config.js';
 import { bannerAt } from './banners.js';
 import { catchEvent, play } from './events.js';
 import { claimDay, pendingDays, visit } from './daily.js';
 import { formatNumber } from './format.js';
-import { buyLook, wearLook } from './looks.js';
+import { guideStep, isOpen, learn } from './guide.js';
+import { buyLook, wearLook, wornLook } from './looks.js';
 import { remelt, remeltGain } from './prestige.js';
 import { claimAchievement, claimAll, claimOrder, fillOrders } from './quests.js';
 import { claimTab, loadState, saveState } from './storage.js';
@@ -14,12 +16,14 @@ import { setMusic, wakeMusic } from './music.js';
 import { pauseAudio, setMuted, sound } from './sound.js';
 import { exportCode, readCode } from './transfer.js';
 import {
-  confirmRemelt, confirmReset, showCharacter, showDaily, showLoaded, showLooks, showOffline, showRemelted, showTabLost, showTransfer,
+  confirmRemelt, confirmReset, showAbout, showCharacter, showDaily, showLoaded, showLooks, showOffline, showRemelted, showTabLost, showTransfer,
   whenClosed,
 } from './ui/dialogs.js';
-import { $, setText } from './ui/dom.js';
+import { $, pinUrl, setText } from './ui/dom.js';
 import { createEvents } from './ui/events.js';
 import { createForge } from './ui/forge.js';
+import { createGuide } from './ui/guide.js';
+import { createMenu, loadAssets } from './ui/menu.js';
 import { createPanel } from './ui/panel.js';
 import { createQuests } from './ui/quests.js';
 import { createReveal } from './ui/reveal.js';
@@ -90,6 +94,17 @@ const forge = createForge({
 
 const reveal = createReveal();
 
+const guide = createGuide({
+  getState: () => state,
+  onLearn(id) {
+    learn(state, id);
+    save();
+    guide.render();
+  },
+});
+
+const menu = createMenu({ onAbout: showAbout });
+
 const events = createEvents({
   onCatch(id) {
     const prize = catchEvent(state, id);
@@ -134,7 +149,7 @@ function showCapsules(results, again) {
 }
 
 function openCharacter(id) {
-  showCharacter(state, id, () => openLooks(id));
+  showCharacter(state, id, isOpen(state, 'looks') ? () => openLooks(id) : null);
 }
 
 /** look — какой облик показать сразу, по умолчанию надетый. */
@@ -179,22 +194,26 @@ function renderTick() {
   quests.render(state);
   forge.render(state);
   reveal.renderAffordable(state);
+  guide.render();
 }
 
 function renderAll() {
   stage.renderTeam(state);
   stage.renderMetal(state);
   panel.render(state);
+  menu.render(state);
   renderTick();
 }
 
 function renderSound() {
   setMuted(state.muted);
   setMusic(state.music);
-  $('#mute').setAttribute('aria-pressed', String(state.muted));
-  $('#mute').setAttribute('aria-label', state.muted ? 'Включить звуки' : 'Выключить звуки');
-  $('#music').setAttribute('aria-pressed', String(!state.music));
-  $('#music').setAttribute('aria-label', state.music ? 'Выключить музыку' : 'Включить музыку');
+  for (const button of document.querySelectorAll('[data-sound]')) {
+    const effects = button.dataset.sound === 'muted';
+    const off = effects ? state.muted : !state.music;
+    button.setAttribute('aria-pressed', String(off));
+    button.setAttribute('aria-label', `${off ? 'Включить' : 'Выключить'} ${effects ? 'звуки' : 'музыку'}`);
+  }
 }
 
 function offline() {
@@ -220,17 +239,16 @@ function tick() {
   renderTick();
 }
 
-$('#mute').addEventListener('click', () => {
-  state.muted = !state.muted;
-  renderSound();
-  save();
-});
-
-$('#music').addEventListener('click', () => {
-  state.music = !state.music;
-  renderSound();
-  save();
-});
+// Те же кнопки есть и в меню, значки берём со сцены.
+for (const button of document.querySelectorAll('[data-sound]')) {
+  const key = button.dataset.sound;
+  if (!button.childElementCount) button.innerHTML = $(`.stage-sound [data-sound=${key}]`).innerHTML;
+  button.addEventListener('click', () => {
+    state[key] = !state[key];
+    renderSound();
+    save();
+  });
+}
 
 // Браузер разрешает звук только после нажатия, поэтому музыка вступает с первым кликом.
 for (const type of ['click', 'keydown']) document.addEventListener(type, () => { if (active) wakeMusic(); });
@@ -242,13 +260,15 @@ function replaceState(next) {
   visit(state);
   timers = {};
   events.clear();
-  const away = collectOffline(state);
+  away = null; // приветствие для прежнего прогресса уже не нужно
+  const earned = collectOffline(state);
   save();
   renderAll();
-  return away;
+  return earned;
 }
 
 $('#daily').addEventListener('click', openDaily);
+$('#open-menu').addEventListener('click', () => menu.open());
 
 $('#reset').addEventListener('click', () => confirmReset(() => replaceState(createState())));
 
@@ -257,9 +277,10 @@ $('#transfer').addEventListener('click', () => showTransfer({
   getCode: () => exportCode(state),
   readCode,
   onLoad(next) {
-    const away = replaceState(next);
+    const earned = replaceState(next);
+    menu.close();
     // Окно подтверждения закрывается этим же кликом, итог показываем после него.
-    setTimeout(() => { if (active) (away.amount > 0 ? showOffline(state, away) : showLoaded()); });
+    setTimeout(() => { if (active) (earned.amount > 0 ? showOffline(state, earned) : showLoaded()); });
   },
 }));
 
@@ -269,18 +290,35 @@ claimTab(() => {
   showTabLost();
 });
 
+/** Всё, что видно сразу после загрузки. Остальные картинки браузер догрузит сам. */
+const firstImages = () => [
+  'assets/hero.webp', 'assets/coin.webp',
+  ...Object.keys(state.team).map((id) => pinUrl(id, wornLook(state, id))),
+  ...EVENTS.kinds.map((e) => `assets/events/${e.id}.webp`),
+];
+
+/** Что показать, когда игрок в первый раз выйдет из меню. */
+let away = collectOffline(state);
+function welcome() {
+  if (!active || !away) return;
+  if (away.amount > 0) showOffline(state, away);
+  if (pendingDays(state) && isOpen(state, 'daily') && guideStep(state) !== 'daily') whenClosed(() => { if (active) openDaily(); });
+}
+
 fillOrders(state);
 visit(state);
 renderSound();
-offline();
 renderAll();
 save();
-// Новичку календарь не показываем: сначала пусть увидит саму игру, о награде скажет значок.
-if (pendingDays(state) && state.stats.clicks > 0) whenClosed(() => { if (active) openDaily(); });
-setInterval(tick, TICK_MS);
-setInterval(save, SAVE_MS);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) save();
   pauseAudio(document.hidden);
 });
 window.addEventListener('pagehide', save);
+
+await loadAssets(firstImages());
+if (active) menu.open(welcome);
+else $('#loading').hidden = true;
+lastTick = Date.now();
+setInterval(tick, TICK_MS);
+setInterval(save, SAVE_MS);

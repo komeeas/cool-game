@@ -3,16 +3,32 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Монетка — кликер с гачей</title>
-  <meta name="description" content="Кликай по монетке, открывай капсулы и собирай команду, которая кликает за тебя.">
+  <title>Капсулмон — кликер с гачей</title>
+  <meta name="description" content="Кликай по монете, открывай капсулы и собирай команду, которая кликает за тебя.">
   <meta name="theme-color" content="#2458E6">
-  <link rel="icon" href="assets/coin.webp" type="image/webp">
+  <link rel="icon" href="assets/icon.png" type="image/png">
+  <link rel="apple-touch-icon" href="assets/icon.png">
+  <link rel="preload" href="assets/hero.webp" as="image">
   <link rel="preload" href="assets/fonts/dela-gothic-one-cyrillic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <div class="title-screen" id="loading">
+    <img class="title-hero" src="assets/hero.webp" alt="" width="640" height="640">
+    <p class="title-name">Капсулмон</p>
+    <div class="title-actions">
+      <p id="loading-text" role="status">Загружаем игру</p>
+      <div class="bar" id="loading-bar" role="progressbar" aria-labelledby="loading-text" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+      <div id="loading-failed" hidden>
+        <p role="alert">Игра не загрузилась. Проверь интернет и попробуй ещё раз.</p>
+        <button type="button" class="main-button" onclick="location.reload()">Попробовать ещё раз</button>
+      </div>
+      <noscript>Для игры нужен JavaScript.</noscript>
+    </div>
+  </div>
+
   <main class="game">
-    <h1 class="sr-only">Монетка</h1>
+    <h1 class="sr-only">Капсулмон</h1>
     <section class="stage" aria-label="Монета и команда">
       <header class="score">
         <div>
@@ -20,17 +36,10 @@
           <p class="rates"><span id="income"></span><span id="click-value"></span><span id="ingot-bonus"></span><span id="achievement-bonus"></span><span id="night-bonus"></span></p>
         </div>
         <div class="stage-buttons">
-        <button type="button" id="mute" class="icon-button" aria-pressed="false">
-          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z" fill="currentColor"/><path class="on" d="M16 9a4.2 4.2 0 0 1 0 6M18.8 6.2a8.2 8.2 0 0 1 0 11.6"/><path class="off" d="m16.5 9.5 5 5m0-5-5 5"/>
-          </svg>
+        <button type="button" id="open-menu" class="icon-button" aria-label="Меню">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>
         </button>
-        <button type="button" id="music" class="icon-button" aria-pressed="false">
-          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M9 17.500V5.500l10-2v12"/><circle cx="6.500" cy="17.500" r="2.500" fill="currentColor"/><circle cx="16.500" cy="15.500" r="2.500" fill="currentColor"/><path class="off" d="M3.500 3.500l17 17"/>
-          </svg>
-        </button>
-        <button type="button" id="daily" class="icon-button">
+        <button type="button" id="daily" class="icon-button" data-open="daily">
           <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="4" y="9.5" width="16" height="10.5" rx="2"/><path d="M3 6.5h18v3H3zM12 6.5V20M12 6.2C10.500 2.500 6.500 2.700 7.200 5c.4 1.200 2.800 1.300 4.800 1.200 2 .1 4.400 0 4.800-1.200.7-2.300-3.300-2.500-4.800 1.200z"/>
           </svg>
@@ -44,23 +53,46 @@
           <div id="team"></div>
           <div id="floats" aria-hidden="true"></div>
           <div id="effects"></div>
-          <p class="hint" id="hint" hidden>Кликай по монете и накопи на первую капсулу</p>
+          <p class="hint" id="hint" hidden>Кликай по монете и накопи на капсулу</p>
         </div>
         <div id="events"></div>
         <p class="sr-only" id="event-live" aria-live="polite"></p>
+      </div>
+      <div class="stage-sound">
+        <button type="button" id="mute" class="icon-button" data-sound="muted" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z" fill="currentColor"/><path class="on" d="M16 9a4.2 4.2 0 0 1 0 6M18.8 6.2a8.2 8.2 0 0 1 0 11.6"/><path class="off" d="m16.5 9.5 5 5m0-5-5 5"/>
+          </svg>
+        </button>
+        <button type="button" id="music" class="icon-button" data-sound="music" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 17.500V5.500l10-2v12"/><circle cx="6.500" cy="17.500" r="2.500" fill="currentColor"/><circle cx="16.500" cy="15.500" r="2.500" fill="currentColor"/><path class="off" d="M3.500 3.500l17 17"/>
+          </svg>
+        </button>
       </div>
     </section>
 
     <section class="panel" aria-label="Гача и коллекция">
       <div class="tabs" role="tablist">
         <button type="button" role="tab" id="tab-gacha" aria-controls="view-gacha" aria-selected="true">Гача</button>
-        <button type="button" role="tab" id="tab-quests" aria-controls="view-quests" aria-selected="false" tabindex="-1">Задания<span class="badge" id="quest-badge" hidden></span></button>
-        <button type="button" role="tab" id="tab-team" aria-controls="view-team" aria-selected="false" tabindex="-1">Команда</button>
-        <button type="button" role="tab" id="tab-forge" aria-controls="view-forge" aria-selected="false" tabindex="-1">Плавка</button>
+        <button type="button" role="tab" id="tab-quests" data-open="quests" aria-controls="view-quests" aria-selected="false" tabindex="-1">Задания<span class="badge" id="quest-badge" hidden></span></button>
+        <button type="button" role="tab" id="tab-team" data-open="team" aria-controls="view-team" aria-selected="false" tabindex="-1">Команда</button>
+        <button type="button" role="tab" id="tab-forge" data-open="forge" aria-controls="view-forge" aria-selected="false" tabindex="-1">Плавка</button>
+      </div>
+
+      <div class="guide" id="guide" hidden>
+        <img src="assets/hero.webp" alt="" width="60" height="60">
+        <div>
+          <p id="guide-text" aria-live="polite"></p>
+          <button type="button" class="guide-go" id="guide-go"></button>
+        </div>
+        <button type="button" class="guide-close" id="guide-close" aria-label="Закрыть подсказку">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
       </div>
 
       <div class="view" id="view-gacha" role="tabpanel" aria-labelledby="tab-gacha">
-        <div class="modes" role="group" aria-label="Какие капсулы открывать">
+        <div class="modes" role="group" aria-label="Какие капсулы открывать" data-open="banner">
           <button type="button" id="mode-usual" aria-pressed="true">Обычные</button>
           <button type="button" id="mode-banner" aria-pressed="false">Баннер<b>SS</b></button>
         </div>
@@ -100,11 +132,9 @@
         </div>
         <h2>Шансы</h2>
         <ul class="odds" id="odds"></ul>
-        <h2>Улучшения гачи</h2>
-        <ul class="upgrades" id="upgrades"></ul>
-        <div class="save-actions">
-          <button type="button" class="text-button" id="transfer">Перенести сохранение</button>
-          <button type="button" class="text-button" id="reset">Начать заново</button>
+        <div id="upgrades-part" data-open="upgrades">
+          <h2>Улучшения гачи</h2>
+          <ul class="upgrades" id="upgrades"></ul>
         </div>
       </div>
 
@@ -122,7 +152,7 @@
       </div>
 
       <div class="view" id="view-team" role="tabpanel" aria-labelledby="tab-team" hidden>
-        <div class="modes" role="group" aria-label="Что показать">
+        <div class="modes" role="group" aria-label="Что показать" data-open="looks">
           <button type="button" id="mode-pins" aria-pressed="true">Персонажи</button>
           <button type="button" id="mode-looks" aria-pressed="false">Облики</button>
         </div>
@@ -163,6 +193,21 @@
     </section>
   </main>
 
+  <dialog class="title-screen" id="menu" aria-label="Меню">
+    <div class="title-sound">
+      <button type="button" class="icon-button" data-sound="muted"></button>
+      <button type="button" class="icon-button" data-sound="music"></button>
+    </div>
+    <img class="title-hero" src="assets/hero.webp" alt="" width="640" height="640">
+    <p class="title-name">Капсулмон</p>
+    <div class="title-actions">
+      <button type="button" class="main-button" id="play" autofocus></button>
+      <button type="button" class="ghost-button" id="transfer">Перенести сохранение</button>
+      <button type="button" class="ghost-button" id="about">Об игре</button>
+      <button type="button" class="text-button" id="reset">Начать заново</button>
+    </div>
+  </dialog>
+
   <dialog id="reveal" aria-label="Открытие капсул">
     <ul id="drops"></ul>
     <div class="reveal-bottom">
@@ -177,7 +222,12 @@
 
   <dialog id="info"><div id="info-body"></div></dialog>
 
-  <noscript>Для игры нужен JavaScript.</noscript>
-  <script type="module" src="src/main.js"></script>
+  <script>
+    function loadingFailed() {
+      for (const id of ['loading-text', 'loading-bar']) document.getElementById(id).hidden = true;
+      document.getElementById('loading-failed').hidden = false;
+    }
+  </script>
+  <script type="module" src="src/main.js" onerror="loadingFailed()"></script>
 </body>
 </html>

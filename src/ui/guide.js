@@ -1,0 +1,104 @@
+// Подсказки обучения и скрытые до поры части игры (в разметке у них data-open="<id>").
+import { PRESTIGE } from '../config.js';
+import { formatNumber } from '../format.js';
+import { guideStep, isOpen } from '../guide.js';
+import { $, calmMotion, setText } from './dom.js';
+
+/**
+ * target — что подсветить: последний видимый элемент списка. Нажатие на последний элемент
+ * засчитывает подсказку. action — подпись кнопки, которая ведёт туда сама.
+ */
+const STEPS = {
+  click: { target: ['#coin'] },
+  pull: { text: 'На первую капсулу хватает. Открой её: внутри тот, кто будет кликать за тебя.', target: ['[data-pull="1"]'] },
+  team: {
+    text: 'Персонаж в команде и уже кликает сам. У каждого своя способность.',
+    action: 'Посмотреть команду', target: ['#tab-team'],
+  },
+  upgrades: {
+    text: 'Открылись улучшения гачи: удача, скидка на капсулы и другие.',
+    action: 'Показать улучшения', target: ['#tab-gacha', '#upgrades-part'],
+  },
+  quests: {
+    text: 'Открылись задания. За них дают жетоны, а жетон открывает капсулу без монет.',
+    action: 'Открыть задания', target: ['#tab-quests'],
+  },
+  daily: {
+    text: 'За каждый новый день в игре положен подарок. Он ждёт под значком с коробкой.',
+    action: 'Посмотреть подарки', target: ['#daily'],
+  },
+  banner: {
+    text: 'Открылся баннер. Только с него выпадает ранг SS, а капсулы там вдвое дороже.',
+    action: 'Показать баннер', target: ['#tab-gacha', '#mode-banner'],
+  },
+  looks: {
+    text: 'Открылись облики. За жетоны можно переодеть персонажей, которых ты уже нашёл.',
+    action: 'Показать облики', target: ['#tab-team', '#mode-looks'],
+  },
+  forge: {
+    text: `Открылась плавка. Когда заработаешь ${formatNumber(PRESTIGE.unlock)}, монету можно переплавить и начать заново с постоянной прибавкой к доходу.`,
+    action: 'Открыть плавку', target: ['#tab-forge'],
+  },
+};
+
+const visible = (el) => el.offsetParent !== null;
+
+/** getState() возвращает текущее состояние, onLearn(id) отмечает подсказку прочитанной. */
+export function createGuide({ getState, onLearn }) {
+  const card = $('#guide');
+  const go = $('#guide-go');
+  const close = $('#guide-close');
+  const parts = [...document.querySelectorAll('[data-open]')];
+  let step = null;
+  let lit = null;
+
+  function light(el) {
+    if (el === lit) return;
+    lit?.classList.remove('guided');
+    el?.classList.add('guided');
+    lit = el;
+  }
+
+  close.addEventListener('click', () => onLearn(step));
+  go.addEventListener('click', () => {
+    const { target } = STEPS[step];
+    for (const selector of target) $(selector).click();
+    if ($('dialog[open]')) return;
+    // На телефоне панель ниже сцены: без прокрутки игрок увидел бы только вкладки.
+    const place = $(target.at(-1)).matches('#upgrades-part') ? $('#upgrades-part') : $('.tabs');
+    place.scrollIntoView({ block: 'start', behavior: calmMotion() ? 'auto' : 'smooth' });
+  });
+  // Игрок может нажать нужное и сам, без кнопки в подсказке.
+  document.addEventListener('click', (e) => {
+    const target = step && STEPS[step].target.at(-1);
+    if (target && e.target.closest(target)) onLearn(step);
+  });
+
+  /** Вызывается на каждом тике. */
+  function render(state) {
+    for (const el of parts) {
+      const hidden = !isOpen(state, el.dataset.open);
+      if (el.hidden !== hidden) el.hidden = hidden;
+    }
+    // После «Начать заново» выбранная часть могла закрыться.
+    if ($('[role=tab][aria-selected=true]').hidden) $('#tab-gacha').click();
+    for (const [part, first] of [['banner', '#mode-usual'], ['looks', '#mode-pins']]) {
+      if (!isOpen(state, part) && $(first).getAttribute('aria-pressed') === 'false') $(first).click();
+    }
+
+    const next = guideStep(state);
+    $('#hint').hidden = next !== 'click';
+    if (next !== step) {
+      step = next;
+      const { text = '', action = '' } = STEPS[step] ?? {};
+      card.hidden = !text;
+      setText($('#guide-text'), text);
+      go.hidden = !action;
+      close.hidden = !action;
+      setText(go, action);
+    }
+    light(step ? STEPS[step].target.map((s) => $(s)).filter(visible).at(-1) ?? null : null);
+  }
+
+  return { render: () => render(getState()) };
+}
