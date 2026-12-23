@@ -1,7 +1,10 @@
 import { restoreState } from './game.js';
 
-const KEY = 'cool-game:save';
+let KEY = 'cool-game:save';
 const OWNER_KEY = 'cool-game:tab';
+
+/** Отдельное место для сохранений, например своё у каждого пользователя ВКонтакте. */
+export function useSlot(name) { KEY = `cool-game:${name}`; }
 
 function read() {
   try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; }
@@ -11,6 +14,15 @@ export const loadState = () => restoreState(read());
 
 export function saveState(state) {
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* приватный режим: играем без сохранения */ }
+}
+
+/** Номер облачного сохранения, на котором основан прогресс этого устройства. */
+export function loadRev() {
+  try { return Math.floor(Number(localStorage.getItem(`${KEY}:rev`))) || 0; } catch { return 0; }
+}
+
+export function saveRev(rev) {
+  try { localStorage.setItem(`${KEY}:rev`, String(rev)); } catch { /* играем без сохранения на устройстве */ }
 }
 
 /**

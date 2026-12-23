@@ -138,6 +138,9 @@ export const GUIDE = [
 /** Куда писать игрокам, показывается в окне «Об игре». */
 export const SUPPORT = { text: 'группа ВКонтакте', url: 'https://vk.ru/club244489161' };
 
+/** Реклама за награду, только в версии для ВКонтакте: жетонов за ролик и роликов в день. */
+export const AD = { tokens: 3, perDay: 5 };
+
 /** Облики: другой вид персонажа за жетоны, на доход не влияют. Картинка: assets/looks/<id>.webp, 512×512. */
 export const LOOKS = [
   { id: 'sock-gift', character: 'sock', name: 'Подарочный', price: 15 },

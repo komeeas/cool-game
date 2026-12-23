@@ -11,14 +11,18 @@ import { guideStep, isOpen, learn } from './guide.js';
 import { buyLook, wearLook, wornLook } from './looks.js';
 import { remelt, remeltGain } from './prestige.js';
 import { claimAchievement, claimAll, claimOrder, fillOrders } from './quests.js';
-import { claimTab, loadState, saveState } from './storage.js';
+import { claimTab, loadRev, loadState, saveRev, saveState, useSlot } from './storage.js';
+import { connectVk } from './vk.js';
+import { createCloud } from './cloud.js';
+import { rewardAd } from './ads.js';
 import { setMusic, wakeMusic } from './music.js';
 import { pauseAudio, setMuted, sound } from './sound.js';
 import { exportCode, readCode } from './transfer.js';
 import {
-  confirmRemelt, confirmReset, showAbout, showCharacter, showDaily, showLoaded, showLooks, showOffline, showRemelted, showTabLost, showTransfer,
+  confirmRemelt, confirmReset, showAbout, showAdFailed, showAdReward, showCharacter, showDaily, showLoaded, showLooks, showOffline, showRemelted, showTabLost, showTransfer,
   whenClosed,
 } from './ui/dialogs.js';
+import { createAds } from './ui/ads.js';
 import { $, pinUrl, setText } from './ui/dom.js';
 import { createEvents } from './ui/events.js';
 import { createForge } from './ui/forge.js';
@@ -34,16 +38,39 @@ const SAVE_MS = 5000;
 const TOKEN_BATCH = 10; // капсул за одно открытие
 const SLEEP_SECONDS = 300; // дольше — считаем, что компьютер спал, и начисляем офлайн-доход
 
+// Облако ВКонтакте: 1000 обращений в час на игрока, одно сохранение — до четырёх.
+const CLOUD_IDLE = 40000; // мс между сохранениями, если ничего важного не случилось
+const CLOUD_SOON = 20000; // после покупки, награды или переплавки
+
+const vk = await connectVk().catch(() => {
+  window.loadingFailed();
+  return new Promise(() => {}); // без библиотеки ВКонтакте прогресс не загрузить, ждём кнопку «Попробовать ещё раз»
+});
+if (vk) useSlot(`vk:${vk.userId}`);
+
 let state = loadState();
+const cloud = vk && createCloud({ storage: vk.storage, rev: loadRev(), onRev: saveRev });
+if (cloud) {
+  const newer = await cloud.check().catch(() => null); // без связи играем с тем, что есть на устройстве
+  if (newer) state = Object.assign(newer, { muted: state.muted, music: state.music });
+}
+let lastCloud = Date.now();
+let urgent = false;
 let timers = {};
 let lastTick = Date.now();
 let active = true;
 
-const save = () => {
+function saveLocal() {
   if (!active) return;
   state.lastSeen = Date.now();
   saveState(state);
-};
+}
+
+/** Сохраняет после действия игрока: в облако это уйдёт раньше обычного. */
+function save() {
+  saveLocal();
+  urgent = true;
+}
 
 const stage = createStage({
   onClick() {
@@ -103,7 +130,23 @@ const guide = createGuide({
   },
 });
 
-const menu = createMenu({ onAbout: showAbout });
+const menu = createMenu({ onAbout: () => showAbout({ cloud: Boolean(cloud) }) });
+// Правила ВКонтакте не разрешают переносить прогресс между версиями игры.
+$('#transfer').hidden = Boolean(vk);
+
+const ads = createAds({
+  isReady: () => Boolean(vk?.isAdReady()),
+  async onWatch() {
+    pauseAudio(true);
+    const watched = await vk.showAd();
+    pauseAudio(asleep);
+    if (!active) return;
+    const tokens = watched ? rewardAd(state) : 0;
+    reward(tokens);
+    if (tokens) showAdReward(tokens);
+    else showAdFailed();
+  },
+});
 
 const events = createEvents({
   onCatch(id) {
@@ -192,6 +235,7 @@ function renderTick() {
   panel.renderClock(state);
   panel.renderAffordable(state);
   quests.render(state);
+  ads.render(state);
   forge.render(state);
   reveal.renderAffordable(state);
   guide.render();
@@ -232,7 +276,7 @@ function tick() {
   } else {
     const hits = play(state, timers, seconds);
     if (hits.length && !reveal.isOpen()) stage.showHits(hits);
-    events.tick(state, seconds);
+    if (!ads.isWatching()) events.tick(state, seconds); // за рекламой событие не поймать
   }
   lastTick = now;
   if (visit(state)) save(); // наступила полночь
@@ -284,11 +328,46 @@ $('#transfer').addEventListener('click', () => showTransfer({
   },
 }));
 
-claimTab(() => {
+function stop(where) {
   active = false;
   setMusic(false);
-  showTabLost();
-});
+  showTabLost(where);
+}
+
+claimTab(() => stop('в другой вкладке'));
+
+/** Продолжает с прогресса, который сделали на другом устройстве. */
+function adopt(newer) {
+  const earned = replaceState(newer);
+  if (earned.amount > 0) showOffline(state, earned);
+  else showLoaded();
+}
+
+async function saveToCloud(options) {
+  if (!cloud || !active) return;
+  lastCloud = Date.now();
+  urgent = false;
+  const known = cloud.isKnown();
+  const newer = await cloud.push(() => state, options).catch(() => null); // связь пропала — попробуем в следующий раз
+  if (!newer || !active) return;
+  if (known) stop('на другом устройстве');
+  else adopt(newer); // при запуске не было связи, и облако прочитали только сейчас
+}
+
+let asleep = false;
+/** Игру свернули или вернули. ВКонтакте сообщает об этом сам, браузер — через видимость вкладки. */
+async function setAsleep(value) {
+  if (value === asleep) return;
+  asleep = value;
+  pauseAudio(asleep);
+  if (asleep) {
+    saveLocal();
+    saveToCloud({ trust: true });
+  } else if (cloud && active) {
+    const newer = await cloud.check().catch(() => null);
+    if (newer && active) adopt(newer);
+  }
+}
 
 /** Всё, что видно сразу после загрузки. Остальные картинки браузер догрузит сам. */
 const firstImages = () => [
@@ -310,15 +389,17 @@ visit(state);
 renderSound();
 renderAll();
 save();
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) save();
-  pauseAudio(document.hidden);
-});
-window.addEventListener('pagehide', save);
+document.addEventListener('visibilitychange', () => setAsleep(document.hidden));
+vk?.onHide(() => setAsleep(true));
+vk?.onShow(() => setAsleep(false));
+// Если сообщение о возвращении потерялось, игру разбудит первое же нажатие.
+document.addEventListener('pointerdown', () => setAsleep(false), true);
+window.addEventListener('pagehide', saveLocal);
 
 await loadAssets(firstImages());
 if (active) menu.open(welcome);
 else $('#loading').hidden = true;
 lastTick = Date.now();
 setInterval(tick, TICK_MS);
-setInterval(save, SAVE_MS);
+setInterval(saveLocal, SAVE_MS);
+if (cloud) setInterval(() => { if (!asleep && Date.now() - lastCloud > (urgent ? CLOUD_SOON : CLOUD_IDLE)) saveToCloud(); }, 1000);
