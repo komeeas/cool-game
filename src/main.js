@@ -4,6 +4,7 @@ import {
 import { isNight } from './abilities.js';
 import { bannerAt } from './banners.js';
 import { catchEvent, play } from './events.js';
+import { claimDay, pendingDays, visit } from './daily.js';
 import { formatNumber } from './format.js';
 import { remelt, remeltGain } from './prestige.js';
 import { claimAchievement, claimAll, claimOrder, fillOrders } from './quests.js';
@@ -11,9 +12,10 @@ import { claimTab, loadState, saveState } from './storage.js';
 import { setMuted, sound } from './sound.js';
 import { exportCode, readCode } from './transfer.js';
 import {
-  confirmRemelt, confirmReset, showCharacter, showLoaded, showOffline, showRemelted, showTabLost, showTransfer,
+  confirmRemelt, confirmReset, showCharacter, showDaily, showLoaded, showOffline, showRemelted, showTabLost, showTransfer,
+  whenClosed,
 } from './ui/dialogs.js';
-import { $ } from './ui/dom.js';
+import { $, setText } from './ui/dom.js';
 import { createEvents } from './ui/events.js';
 import { createForge } from './ui/forge.js';
 import { createPanel } from './ui/panel.js';
@@ -70,7 +72,7 @@ const quests = createQuests({
 });
 
 const forge = createForge({
-  onRemelt: () => confirmRemelt(remeltGain(state), () => {
+  onRemelt: () => confirmRemelt(state, remeltGain(state), () => {
     const gained = remelt(state);
     if (!gained) return;
     timers = {};
@@ -128,7 +130,25 @@ function showCapsules(results, again) {
   reveal.renderAffordable(state);
 }
 
+function openDaily() {
+  showDaily(state, () => {
+    const got = claimDay(state);
+    if (got) sound.reward();
+    save();
+    renderAll();
+    return got;
+  });
+}
+
+function renderDaily() {
+  const ready = pendingDays(state);
+  $('#daily-badge').hidden = ready === 0;
+  setText($('#daily-badge'), String(ready));
+  $('#daily').setAttribute('aria-label', ready ? 'Награда за вход: можно забрать' : 'Награда за вход');
+}
+
 function renderTick() {
+  renderDaily();
   state.night = isNight(new Date().getHours());
   stage.renderNumbers(state);
   events.renderEffects(state);
@@ -172,6 +192,7 @@ function tick() {
     events.tick(state, seconds);
   }
   lastTick = now;
+  if (visit(state)) save(); // наступила полночь
   renderTick();
 }
 
@@ -185,6 +206,7 @@ $('#mute').addEventListener('click', () => {
 function replaceState(next) {
   state = Object.assign(next, { muted: state.muted });
   fillOrders(state);
+  visit(state);
   timers = {};
   events.clear();
   const away = collectOffline(state);
@@ -192,6 +214,8 @@ function replaceState(next) {
   renderAll();
   return away;
 }
+
+$('#daily').addEventListener('click', openDaily);
 
 $('#reset').addEventListener('click', () => confirmReset(() => replaceState(createState())));
 
@@ -212,10 +236,13 @@ claimTab(() => {
 });
 
 fillOrders(state);
+visit(state);
 renderMute();
 offline();
 renderAll();
 save();
+// Новичку календарь не показываем: сначала пусть увидит саму игру, о награде скажет значок.
+if (pendingDays(state) && state.stats.clicks > 0) whenClosed(() => { if (active) openDaily(); });
 setInterval(tick, TICK_MS);
 setInterval(save, SAVE_MS);
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });

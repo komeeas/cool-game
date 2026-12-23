@@ -1,5 +1,6 @@
-import { ABILITY_TEXT, offlineRate } from '../abilities.js';
-import { PRESTIGE } from '../config.js';
+import { ABILITY_TEXT, daysBonus, offlineRate } from '../abilities.js';
+import { PRESTIGE, SPECIAL_RANK } from '../config.js';
+import { dailyWeek, pendingDays, rewardOf } from '../daily.js';
 import {
   achievementMultiplier, characterById, characterIncome, clickInterval, clickPower, ingotMultiplier, nextMilestone,
   prestigeLuck,
@@ -22,24 +23,38 @@ dialog.addEventListener('click', (e) => {
   if (e.target.closest('[data-close]')) dialog.close();
 });
 
-export const abilityBlock = (id) => `<div class="ability"><h3>${ABILITY_TEXT[id][0]}</h3><p>${ABILITY_TEXT[id][1]}</p></div>`;
+/** Вызывает fn, когда закроется открытое окно, или сразу, если окна нет. */
+export function whenClosed(fn) {
+  if (dialog.open) dialog.addEventListener('close', fn, { once: true });
+  else fn();
+}
+
+const dayWord = (n) => `${n} ${plural(n, 'день', 'дня', 'дней')}`;
+const tokenWord = (n) => `${n} ${plural(n, 'жетон', 'жетона', 'жетонов')}`;
+
+function abilityBlock(id, state) {
+  const [name, text] = ABILITY_TEXT[id];
+  const now = id === 'turtle' ? `<p class="ability-now">Ты в игре ${dayWord(state.days)}: +${formatPercent(daysBonus(state))}</p>` : '';
+  return `<div class="ability"><h3>${name}</h3><p>${text}</p>${now}</div>`;
+}
 
 export function showCharacter(state, id) {
   const c = characterById[id];
   const level = state.team[id];
   const next = nextMilestone(level);
+  const special = c.rank === SPECIAL_RANK;
   show(`
     <div class="profile" data-rank="${c.rank}"><span class="card-rank">${c.rank}</span><img src="${pinUrl(id)}" alt=""></div>
     <h2>${c.name}</h2>
     <p>${c.note}</p>
-    ${abilityBlock(id)}
+    ${abilityBlock(id, state)}
     <dl>
-      <div><dt>Уровень</dt><dd>${level}</dd></div>
+      ${special ? `<div><dt>Дней в игре</dt><dd>${state.days}</dd></div>` : `<div><dt>Уровень</dt><dd>${level}</dd></div>`}
       <div><dt>За клик</dt><dd>${formatNumber(clickPower(state, id))}</dd></div>
       <div><dt>Клик раз в</dt><dd>${String(Number(clickInterval(state, id).toFixed(2))).replace('.', ',')} с</dd></div>
       <div><dt>Доход</dt><dd>${formatNumber(characterIncome(state, id))}/с</dd></div>
     </dl>
-    <p class="muted">${next ? `На ${next} уровне доход удвоится. Уровень растёт за дубли.` : 'Все удвоения дохода получены.'}</p>
+    <p class="muted">${special ? 'Доход растёт с каждым новым днём в игре. При переплавке она остаётся с тобой.' : next ? `На ${next} уровне доход удвоится. Уровень растёт за дубли.` : 'Все удвоения дохода получены.'}</p>
     <button type="button" class="main-button" data-close>Закрыть</button>`);
 }
 
@@ -59,6 +74,43 @@ export function confirmReset(onConfirm) {
       <button type="button" class="danger-button" id="confirm-reset" data-close>Стереть прогресс</button>
     </div>`);
   $('#confirm-reset').addEventListener('click', onConfirm);
+}
+
+/** Календарь наград. onClaim() забирает одну и возвращает её или null. */
+export function showDaily(state, onClaim) {
+  const ready = pendingDays(state);
+  const upcoming = rewardOf(state.daysClaimed + 1);
+  const prize = (r) => (r.character ? characterById[r.character].name : tokenWord(r.tokens));
+  const cells = dailyWeek(state).map(({ day, reward, status }) => `
+    <li data-status="${status}" ${reward.character ? 'class="day-hero"' : ''}>
+      <span>День ${day}</span>
+      ${reward.character
+    ? `<img src="${pinUrl(reward.character)}" alt=""><strong>${prize(reward)}</strong>`
+    : `<b>${reward.tokens}</b> <strong>${plural(reward.tokens, 'жетон', 'жетона', 'жетонов')}</strong>`}
+      ${status === 'claimed' ? '<em>Получено</em>' : ''}
+    </li>`).join('');
+  show(`
+    <h2>Награда за вход</h2>
+    <p>Заходи в разные дни, не обязательно подряд: пропуск ничего не отнимает.</p>
+    <ul class="days">${cells}</ul>
+    ${ready
+    ? `<button type="button" class="main-button" id="claim-day" autofocus>Забрать: ${prize(upcoming)}</button>`
+    : `<p class="muted">В следующий день: ${prize(upcoming)}</p><button type="button" class="main-button" data-close autofocus>Закрыть</button>`}`);
+  $('#claim-day')?.addEventListener('click', () => {
+    const got = onClaim();
+    if (got?.character) showSpecial(state, got);
+    else showDaily(state, onClaim);
+  });
+}
+
+function showSpecial(state, { character }) {
+  const c = characterById[character];
+  show(`
+    <div class="profile" data-rank="${c.rank}"><span class="card-rank">${c.rank}</span><img src="${pinUrl(character)}" alt=""></div>
+    <h2>${c.name} теперь в команде</h2>
+    <p>Её нельзя выбить из капсул. При переплавке она остаётся с тобой.</p>
+    ${abilityBlock(character, state)}
+    <button type="button" class="main-button" data-close autofocus>Принять в команду</button>`);
 }
 
 const CODE_ERRORS = {
@@ -150,10 +202,10 @@ export function showLoaded() {
 
 export const ingotWord = (n) => plural(n, 'слиток', 'слитка', 'слитков');
 
-export function confirmRemelt(gained, onConfirm) {
+export function confirmRemelt(state, gained, onConfirm) {
   show(`
     <h2>Переплавить монету?</h2>
-    <p>Монеты, команда и улучшения сгорят. Персонажи SS останутся, но с 1 уровня. Взамен навсегда: ${formatNumber(gained)} ${ingotWord(gained)}, это +${formatPercent(gained * PRESTIGE.incomePerIngot)} к доходу.</p>
+    <p>Монеты, команда и улучшения сгорят. Персонажи SS останутся, но с 1 уровня.${state.team.turtle ? ' Черепаха тоже останется.' : ''} Взамен навсегда: ${formatNumber(gained)} ${ingotWord(gained)}, это +${formatPercent(gained * PRESTIGE.incomePerIngot)} к доходу.</p>
     <div class="row">
       <button type="button" class="quiet-button" data-close autofocus>Пока нет</button>
       <button type="button" class="main-button" id="confirm-remelt" data-close>Переплавить</button>

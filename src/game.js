@@ -38,6 +38,9 @@ export function createState(now = Date.now()) {
     ingots: 0,
     remelts: 0,
     ssPity: 0, // капсул баннера подряд без SS, общий счёт для всех баннеров
+    days: 0, // сыгранных дней
+    daysClaimed: 0, // за сколько из них получена награда
+    lastDay: 0, // номер последнего сыгранного дня
     discovered: {}, // id персонажей, найденных хоть раз
     achievements: Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, 0])), // полученных ступеней
     stats: Object.fromEntries(STATS.map((key) => [key, 0])),
@@ -55,7 +58,10 @@ export function restoreState(raw, now = Date.now()) {
   if (!raw || typeof raw !== 'object' || raw.version !== SAVE_VERSION) return state;
   const num = (v) => (Number.isFinite(v) && v >= 0 ? v : 0);
   state.coins = num(raw.coins);
-  for (const key of ['pulls', 'pity', 'tokens', 'ingots', 'remelts', 'ssPity']) state[key] = Math.floor(num(raw[key]));
+  for (const key of ['pulls', 'pity', 'tokens', 'ingots', 'remelts', 'ssPity', 'days', 'daysClaimed', 'lastDay']) {
+    state[key] = Math.floor(num(raw[key]));
+  }
+  state.daysClaimed = Math.min(state.daysClaimed, state.days);
   const legacy = raw.economy !== ECONOMY;
   if (legacy) state.pulls = legacyPulls(state.pulls);
   for (const c of CHARACTERS) {
