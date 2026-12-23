@@ -169,7 +169,8 @@ button:disabled { cursor: default; }
 .buy.maxed { background: none; }
 @media (hover: hover) { .buy:not(:disabled):hover { background: #ffb700; } }
 
-.text-button { display: block; margin: 18px auto 0; min-height: 44px; padding: 0 12px; font-size: 14px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.save-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 12px; margin-top: 18px; }
+.text-button { min-height: 44px; padding: 0 12px; font-size: 14px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
 
 /* ---------- Задания ---------- */
 .badge { position: absolute; top: 0; right: -4px; min-width: 20px; padding: 0 5px; border-radius: 10px; background: var(--red); color: #fff; font: 700 12px/20px 'Golos Text', sans-serif; text-align: center; }
@@ -243,6 +244,20 @@ dialog { border: 0; padding: 0; color: var(--ink); }
 .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 #info .row { margin-top: 18px; }
 #info .row button { flex: 1; margin: 0; padding: 0 14px; }
+
+/* Перенос сохранения */
+.transfer { text-align: left; }
+.transfer h3 { margin: 20px 0 4px; font-size: 17px; font-weight: 700; }
+.transfer textarea { display: block; width: 100%; margin-top: 10px; padding: 10px 12px; border: 2px solid #8b99c0; border-radius: 14px; resize: none; background: #fff; color: var(--ink); font: 500 16px/1.35 ui-monospace, Consolas, monospace; word-break: break-all; }
+.transfer textarea[readonly] { border-color: var(--soft); background: var(--soft); }
+.transfer textarea[aria-invalid=true] { border-color: var(--red); }
+.transfer .error { margin-top: 8px; color: #b81c10; font-weight: 600; }
+#info .transfer .main-button, #info .transfer .quiet-button { width: 100%; margin-top: 10px; }
+#info .transfer .text-button { display: block; margin: 10px auto -8px; }
+.compare { width: 100%; margin-top: 16px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.compare th, .compare td { padding: 8px 4px; border-top: 2px solid var(--soft); font-weight: 700; }
+.compare thead th { border-top: 0; font-size: 14px; }
+.compare tbody th { text-align: left; font-weight: 500; }
 
 /* ---------- Открытие капсул ---------- */
 #reveal { width: 100vw; height: 100dvh; max-width: none; max-height: none; background: var(--ink); color: #fff; overflow: hidden; }

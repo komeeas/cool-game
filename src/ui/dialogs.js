@@ -1,6 +1,9 @@
 import { ABILITY_TEXT, offlineRate } from '../abilities.js';
 import { PRESTIGE } from '../config.js';
-import { characterById, characterIncome, clickInterval, clickPower, ingotMultiplier, nextMilestone, prestigeLuck } from '../game.js';
+import {
+  achievementMultiplier, characterById, characterIncome, clickInterval, clickPower, ingotMultiplier, nextMilestone,
+  prestigeLuck,
+} from '../game.js';
 import { formatDuration, formatNumber, formatPercent, plural } from '../format.js';
 import { $, pinUrl } from './dom.js';
 
@@ -11,6 +14,8 @@ function show(html, dismissible = true) {
   body.innerHTML = html;
   dialog.oncancel = (e) => { if (!dismissible) e.preventDefault(); };
   if (!dialog.open) dialog.showModal();
+  else body.querySelector('[autofocus]')?.focus(); // содержимое сменилось в открытом окне
+  dialog.scrollTop = 0;
 }
 
 dialog.addEventListener('click', (e) => {
@@ -54,6 +59,93 @@ export function confirmReset(onConfirm) {
       <button type="button" class="danger-button" id="confirm-reset" data-close>Стереть прогресс</button>
     </div>`);
   $('#confirm-reset').addEventListener('click', onConfirm);
+}
+
+const CODE_ERRORS = {
+  empty: 'Сначала вставь код в поле.',
+  unknown: 'Это не код игры. Он начинается с MONETKA1.',
+  broken: 'Код скопирован не целиком. Скопируй его ещё раз кнопкой в игре.',
+  newer: 'Этот код из более новой версии игры. Обнови страницу и попробуй снова.',
+};
+
+/** Во встроенных окнах доступ к буферу бывает закрыт, тогда копируем выделенный текст. */
+async function copyFrom(field) {
+  try {
+    await navigator.clipboard.writeText(field.value);
+    return true;
+  } catch {
+    field.focus();
+    field.select();
+    return document.execCommand('copy');
+  }
+}
+
+/** getCode() собирает свежий код, readCode(text) его разбирает, onLoad(state) заменяет прогресс. */
+export function showTransfer({ getState, getCode, readCode, onLoad }) {
+  show(`
+    <div class="transfer">
+      <h2>Перенести сохранение</h2>
+      <h3>Сохранить код</h3>
+      <p>В нём весь твой прогресс на эту минуту. Отправь его себе или запиши в заметки.</p>
+      <textarea id="code-out" rows="3" readonly aria-label="Код сохранения" spellcheck="false"></textarea>
+      <button type="button" class="main-button" id="code-copy" autofocus>Скопировать код</button>
+      <h3>Загрузить код</h3>
+      <textarea id="code-in" rows="3" placeholder="MONETKA1:…" aria-label="Код для загрузки" aria-describedby="code-error" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      <p class="error" id="code-error" role="alert" hidden></p>
+      <button type="button" class="quiet-button" id="code-load">Загрузить</button>
+      <button type="button" class="text-button" data-close>Закрыть</button>
+    </div>`);
+  const output = $('#code-out');
+  const input = $('#code-in');
+  const copy = $('#code-copy');
+  output.value = getCode();
+  output.addEventListener('focus', () => output.select());
+  copy.addEventListener('click', async () => {
+    output.value = getCode();
+    const copied = await copyFrom(output);
+    copy.textContent = copied ? 'Скопировано' : 'Код выделен, скопируй его сам';
+    setTimeout(() => { copy.textContent = 'Скопировать код'; }, 2500);
+  });
+  const setError = (error) => {
+    $('#code-error').hidden = !error;
+    $('#code-error').textContent = error ? CODE_ERRORS[error] : '';
+    input.setAttribute('aria-invalid', String(Boolean(error)));
+  };
+  input.addEventListener('input', () => setError(null));
+  $('#code-load').addEventListener('click', () => {
+    const { state, error } = readCode(input.value);
+    if (error) { setError(error); input.focus(); return; }
+    confirmLoad(getState(), state, () => onLoad(state));
+  });
+}
+
+function confirmLoad(current, loaded, onConfirm) {
+  const row = (title, value) => `<tr><th scope="row">${title}</th><td>${value(current)}</td><td>${value(loaded)}</td></tr>`;
+  const saved = new Date(loaded.lastSeen).toLocaleString('ru', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  show(`
+    <h2>Заменить прогресс?</h2>
+    <p>Код создан ${saved}. Прогресс на этом устройстве пропадёт, вместо него загрузится то, что в коде.</p>
+    <table class="compare">
+      <thead><tr><td></td><th scope="col">Сейчас</th><th scope="col">В коде</th></tr></thead>
+      <tbody>
+        ${row('Монеты', (s) => formatNumber(Math.floor(s.coins)))}
+        ${row('Найдено персонажей', (s) => Object.keys(s.discovered).length)}
+        ${row('Слитки', (s) => formatNumber(s.ingots))}
+        ${row('За достижения', (s) => `+${formatPercent(achievementMultiplier(s) - 1)}`)}
+      </tbody>
+    </table>
+    <div class="row">
+      <button type="button" class="quiet-button" data-close autofocus>Оставить мой</button>
+      <button type="button" class="main-button" id="confirm-load" data-close>Заменить</button>
+    </div>`);
+  $('#confirm-load').addEventListener('click', onConfirm);
+}
+
+export function showLoaded() {
+  show(`
+    <h2>Прогресс загружен</h2>
+    <p>Можно играть дальше на этом устройстве.</p>
+    <button type="button" class="main-button" data-close>Продолжить</button>`);
 }
 
 export const ingotWord = (n) => plural(n, 'слиток', 'слитка', 'слитков');

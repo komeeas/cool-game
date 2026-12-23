@@ -8,8 +8,9 @@ import { remelt, remeltGain } from './prestige.js';
 import { claimAchievement, claimAll, claimOrder, fillOrders } from './quests.js';
 import { claimTab, loadState, saveState } from './storage.js';
 import { setMuted, sound } from './sound.js';
+import { exportCode, readCode } from './transfer.js';
 import {
-  confirmRemelt, confirmReset, showCharacter, showOffline, showRemelted, showTabLost,
+  confirmRemelt, confirmReset, showCharacter, showLoaded, showOffline, showRemelted, showTabLost, showTransfer,
 } from './ui/dialogs.js';
 import { $ } from './ui/dom.js';
 import { createForge } from './ui/forge.js';
@@ -165,13 +166,28 @@ $('#mute').addEventListener('click', () => {
   save();
 });
 
-$('#reset').addEventListener('click', () => confirmReset(() => {
-  const { muted } = state;
-  state = Object.assign(createState(), { muted });
+/** Начинает играть с другого состояния. Звук остаётся как был. Возвращает офлайн-доход. */
+function replaceState(next) {
+  state = Object.assign(next, { muted: state.muted });
   fillOrders(state);
   timers = {};
+  const away = collectOffline(state);
   save();
   renderAll();
+  return away;
+}
+
+$('#reset').addEventListener('click', () => confirmReset(() => replaceState(createState())));
+
+$('#transfer').addEventListener('click', () => showTransfer({
+  getState: () => state,
+  getCode: () => exportCode(state),
+  readCode,
+  onLoad(next) {
+    const away = replaceState(next);
+    // Окно подтверждения закрывается этим же кликом, итог показываем после него.
+    setTimeout(() => { if (active) (away.amount > 0 ? showOffline(state, away) : showLoaded()); });
+  },
 }));
 
 claimTab(() => {
