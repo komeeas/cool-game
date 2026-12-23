@@ -135,8 +135,8 @@ export const GUIDE = [
   { id: 'forge', stat: 'earned', from: 1e6 },
 ];
 
-/** Куда писать игрокам, показывается в окне «Об игре»: { text: 'me@example.com', url: 'mailto:me@example.com' }. */
-export const SUPPORT = null;
+/** Куда писать игрокам, показывается в окне «Об игре». */
+export const SUPPORT = { text: 'группа ВКонтакте', url: 'https://vk.ru/club244489161' };
 
 /** Облики: другой вид персонажа за жетоны, на доход не влияют. Картинка: assets/looks/<id>.webp, 512×512. */
 export const LOOKS = [

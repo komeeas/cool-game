@@ -260,7 +260,7 @@ export function showAbout() {
     <h2>${$('h1').textContent}</h2>
     <p>Кликай по монете, открывай капсулы и собирай команду, которая кликает за тебя. Собрав команду посильнее, переплавь монету и начни заново с прибавкой.</p>
     <p class="about-note">Прогресс хранится на этом устройстве, игра никуда его не отправляет. Если стереть данные браузера, он пропадёт, поэтому иногда сохраняй код в меню.</p>
-    ${SUPPORT ? `<p class="about-note">Вопросы и ошибки: <a href="${SUPPORT.url}" target="_blank" rel="noopener">${SUPPORT.text}</a></p>` : ''}
+    <p class="about-note">Вопросы и ошибки: <a href="${SUPPORT.url}" target="_blank" rel="noopener">${SUPPORT.text}</a></p>
     <p class="muted about-note">Шрифты Dela Gothic One и Golos Text, лицензия SIL OFL</p>
     <button type="button" class="main-button" data-close autofocus>Закрыть</button>`);
 }
