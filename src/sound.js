@@ -31,6 +31,8 @@ export const sound = {
   crank() { for (let i = 0; i < 4; i += 1) tone(180 + i * 25, { at: i * 0.07, length: 0.05, type: 'square', volume: 0.03 }); },
   buy() { tone(520, { length: 0.09, type: 'triangle' }); tone(780, { at: 0.08, length: 0.16, type: 'triangle' }); },
   reward() { [660, 880, 1175].forEach((f, i) => tone(f, { at: i * 0.07, length: 0.18, type: 'triangle', volume: 0.06 })); },
+  visitor() { [988, 1319, 1760].forEach((f, i) => tone(f, { at: i * 0.09, length: 0.16, volume: 0.05 })); },
+  escape() { [440, 370, 294].forEach((f, i) => tone(f, { at: i * 0.11, length: 0.16, type: 'square', volume: 0.025 })); },
   remelt() {
     tone(420, { length: 0.7, to: 70, type: 'sawtooth', volume: 0.05 });
     [392, 523, 659, 1047].forEach((f, i) => tone(f, { at: 0.7 + i * 0.09, length: 0.5, type: 'triangle', volume: 0.05 }));

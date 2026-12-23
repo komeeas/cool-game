@@ -14,7 +14,7 @@ function checksum(text) {
 
 /** Звук — настройка устройства, поэтому в код не попадает. */
 export function exportCode(state, now = Date.now()) {
-  const { muted, night, ...progress } = state;
+  const { muted, night, effects, ...progress } = state;
   const body = btoa(JSON.stringify({ ...progress, lastSeen: now })).replace(/=+$/, '');
   return `${PREFIX}:${body}:${checksum(body)}`;
 }

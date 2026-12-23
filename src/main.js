@@ -1,8 +1,9 @@
 import {
-  advance, buyUpgrade, clickCoin, collectOffline, createState, priceFactor, pull, pullPrice, pullWithTokens,
+  buyUpgrade, clickCoin, collectOffline, createState, priceFactor, pull, pullPrice, pullWithTokens,
 } from './game.js';
 import { isNight } from './abilities.js';
 import { bannerAt } from './banners.js';
+import { catchEvent, play } from './events.js';
 import { formatNumber } from './format.js';
 import { remelt, remeltGain } from './prestige.js';
 import { claimAchievement, claimAll, claimOrder, fillOrders } from './quests.js';
@@ -13,6 +14,7 @@ import {
   confirmRemelt, confirmReset, showCharacter, showLoaded, showOffline, showRemelted, showTabLost, showTransfer,
 } from './ui/dialogs.js';
 import { $ } from './ui/dom.js';
+import { createEvents } from './ui/events.js';
 import { createForge } from './ui/forge.js';
 import { createPanel } from './ui/panel.js';
 import { createQuests } from './ui/quests.js';
@@ -83,6 +85,16 @@ const forge = createForge({
 
 const reveal = createReveal();
 
+const events = createEvents({
+  onCatch(id) {
+    const prize = catchEvent(state, id);
+    sound.reward();
+    save();
+    renderAll();
+    return prize;
+  },
+});
+
 function reward(tokens) {
   if (!tokens) return;
   sound.reward();
@@ -119,6 +131,7 @@ function showCapsules(results, again) {
 function renderTick() {
   state.night = isNight(new Date().getHours());
   stage.renderNumbers(state);
+  events.renderEffects(state);
   panel.renderClock(state);
   panel.renderAffordable(state);
   quests.render(state);
@@ -151,10 +164,12 @@ function tick() {
   const seconds = Math.max(0, (now - lastTick) / 1000);
   if (seconds > SLEEP_SECONDS) {
     state.lastSeen = lastTick;
+    state.effects = {};
     offline();
   } else {
-    const hits = advance(state, timers, seconds);
+    const hits = play(state, timers, seconds);
     if (hits.length && !reveal.isOpen()) stage.showHits(hits);
+    events.tick(state, seconds);
   }
   lastTick = now;
   renderTick();
@@ -171,6 +186,7 @@ function replaceState(next) {
   state = Object.assign(next, { muted: state.muted });
   fillOrders(state);
   timers = {};
+  events.clear();
   const away = collectOffline(state);
   save();
   renderAll();

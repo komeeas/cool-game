@@ -40,7 +40,8 @@ test('гача списывает точную цену и не работает
   assert.equal(pull(s, 1), null);
   assert.equal(s.pulls, 0);
   s.coins = pullPrice(s, 10);
-  assert.equal(pull(s, 10).length, 10);
+  // Всегда Носок: Выдра посреди серии могла бы дать лишнюю капсулу.
+  assert.equal(pull(s, 10, seq(0)).length, 10);
   assert.equal(s.coins, 0);
   assert.equal(s.pulls, 10);
 });

@@ -37,6 +37,7 @@ export function remelt(state, rng = Math.random) {
   const fresh = createState();
   for (const key of RUN_KEYS) state[key] = fresh[key];
   state.team = team;
+  state.effects = {};
   state.tokens += rebirthTokens(state);
   state.ingots += gained;
   state.remelts += 1;

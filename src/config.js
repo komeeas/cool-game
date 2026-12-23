@@ -95,6 +95,22 @@ export const BANNERS = [
   { id: 'fire', name: 'Огненная смена', ss: 'phoenix', featured: ['dragon', 'goose', 'hedgehog'] },
 ];
 
+/**
+ * Случайные события. every — границы паузы между ними в секундах, first — пауза перед самым первым.
+ * weight — вес выпадения, flight — секунд на сцене, lasts — сколько действует усиление,
+ * taps — сколько раз нужно нажать. Картинка: assets/events/<id>.webp, 384×384.
+ */
+export const EVENTS = {
+  first: 45,
+  every: [75, 150],
+  kinds: [
+    { id: 'gold', weight: 35, flight: 9, lasts: 15, income: 3 }, // множитель дохода
+    { id: 'purse', weight: 30, flight: 9, seconds: 30, min: 15 }, // доход команды за seconds, не меньше min
+    { id: 'energy', weight: 20, flight: 9, lasts: 10, click: 7 }, // множитель клика игрока
+    { id: 'thief', weight: 15, flight: 12, taps: 6, tokens: 1 },
+  ],
+};
+
 /** Клик игрока: 1 монета + доля от дохода команды в секунду. */
 export const CLICK_TEAM_SHARE = 0.1;
 
@@ -132,6 +148,7 @@ export const ACHIEVEMENTS = [
   { id: 'income', tiers: [[100, 1], [1e3, 1], [1e4, 2], [1e5, 3], [1e6, 5], [1e7, 10]] },
   { id: 'clicks', tiers: [[500, 1], [2e3, 2], [1e4, 4], [5e4, 8]] },
   { id: 'upgrades', tiers: [[10, 1], [30, 2], [80, 3], [200, 5]] },
+  { id: 'events', tiers: [[5, 1], [25, 2], [100, 4], [300, 8]] },
   { id: 'remelts', tiers: [[1, 3], [3, 4], [5, 5], [10, 10]] },
 ];
 /** Каждая полученная ступень навсегда даёт столько к доходу. Прибавки складываются. */

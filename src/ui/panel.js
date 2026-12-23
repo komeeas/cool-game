@@ -170,7 +170,7 @@ export function createPanel({ getBanner, onPull, onTokens, onUpgrade, onPick, on
       const body = `<span class="card-rank">${c.rank}</span><img src="${pinUrl(c.id)}" alt="" loading="lazy">`;
       return lv
         ? `<li><button type="button" class="card" data-rank="${c.rank}" data-id="${c.id}">${body}
-            <strong>${c.name}</strong><span>Ур. ${lv} · ${formatNumber(characterIncome(state, c.id))}/с</span></button></li>`
+            <strong>${c.name}</strong><span>Ур. ${lv} · ${formatNumber(characterIncome({ ...state, effects: {} }, c.id))}/с</span></button></li>`
         : `<li><div class="card locked" data-rank="${c.rank}">${body}<strong>${state.discovered[c.id] ? c.name : 'Не найден'}</strong><span>${state.discovered[c.id] ? 'Найди снова' : c.rank === 'SS' ? 'Только с баннера' : `Ранг ${c.rank}`}</span></div></li>`;
     }).join('');
     renderAffordable(state);
