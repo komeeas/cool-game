@@ -14,6 +14,9 @@
   --muted: #4c5a80;
   --display: 'Dela Gothic One', 'Arial Black', sans-serif;
   --pop: cubic-bezier(.2, 1.5, .4, 1);
+  /* Отступы от выреза экрана: в приложении ВКонтакте их сообщает оно само (src/vk.js). */
+  --top: max(env(safe-area-inset-top), var(--vk-top, 0px));
+  --bottom: max(env(safe-area-inset-bottom), var(--vk-bottom, 0px));
 }
 
 /* Цвет ранга — единственный источник для карточек, капсул и таблицы шансов. */
@@ -214,6 +217,12 @@ body:has(dialog[open]) :is(.visitor, .visitor img) { animation-play-state: pause
 #achievements-hint { margin-bottom: 12px; font-size: 15px; text-wrap: balance; }
 .quests .bar::before, #forge-bar::before { background: var(--blue); }
 
+/* Реклама за жетоны, только во ВКонтакте */
+.ad-offer { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 16px; padding: 14px 16px; border-radius: 18px; background: var(--soft); }
+.ad-offer h3 { font-size: 16px; font-weight: 700; }
+.ad-offer p { margin-top: 2px; font-size: 14px; text-wrap: pretty; }
+.ad-offer .buy:disabled { background: #fff; }
+
 /* ---------- Плавка ---------- */
 .forge-head { display: flex; align-items: center; gap: 18px; margin-bottom: 22px; }
 .forge-head svg { flex: none; }
@@ -282,7 +291,7 @@ body:has(dialog[open]) :is(.visitor, .visitor img) { animation-play-state: pause
 .title-screen {
   position: fixed; inset: 0; z-index: 5; display: grid; justify-items: center; align-content: safe center; gap: clamp(8px, 2.4dvh, 22px);
   width: 100vw; height: 100dvh; max-width: none; max-height: none; overflow: hidden auto; isolation: isolate;
-  padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom)); background: var(--blue); color: #fff; text-align: center;
+  padding: calc(20px + var(--top)) 20px calc(20px + var(--bottom)); background: var(--blue); color: #fff; text-align: center;
 }
 dialog.title-screen:not([open]) { display: none; }
 .title-screen::before {
@@ -301,7 +310,7 @@ dialog.title-screen:not([open]) { display: none; }
 .title-actions p { font-weight: 600; }
 #loading-bar { height: 14px; border-radius: 7px; background: var(--ink); }
 #loading-bar::before { border-radius: 7px; background: var(--gold); }
-.title-sound { position: absolute; top: max(16px, env(safe-area-inset-top)); right: 16px; display: flex; gap: 8px; }
+.title-sound { position: absolute; top: calc(16px + var(--top)); right: 16px; display: flex; gap: 8px; }
 .about-note { margin-top: 12px; }
 .about-note a { color: var(--blue-deep); font-weight: 700; }
 
@@ -373,7 +382,7 @@ dialog { border: 0; padding: 0; color: var(--ink); }
 #reveal[open] { display: grid; grid-template-rows: 1fr auto; }
 #reveal::backdrop { background: var(--ink); }
 #drops { display: flex; flex-wrap: wrap; justify-content: center; align-content: safe center; gap: 18px 14px; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 28px max(20px, calc(50% - 480px)); }
-.reveal-bottom { display: grid; place-items: center; min-height: 106px; padding: 12px 16px calc(24px + env(safe-area-inset-bottom)); }
+.reveal-bottom { display: grid; place-items: center; min-height: 106px; padding: 12px 16px calc(24px + var(--bottom)); }
 .ghost-button { color: #fff; background: #1c2a55; }
 .again-button { background: var(--red); color: #fff; }
 .again-button b { margin-left: 8px; font: 400 16px/1 var(--display); }
@@ -423,13 +432,13 @@ dialog { border: 0; padding: 0; color: var(--ink); }
 /* ---------- Телефон и узкие окна ---------- */
 @media (max-width: 900px) {
   .game { display: block; height: auto; }
-  .stage { height: min(66dvh, 118vw); min-height: 400px; padding: 14px 14px 10px; }
+  .stage { height: calc(min(66dvh, 118vw) + var(--top)); min-height: 400px; padding: calc(14px + var(--top)) 14px 10px; }
   .coins { font-size: 34px; }
   .stage-buttons { gap: 6px; }
   :is(.stage-buttons, .stage-sound) .icon-button { width: 44px; height: 44px; }
   .stage-sound { right: 14px; bottom: 10px; left: 14px; }
   .rates { margin-top: 4px; font-size: 15px; }
-  .panel { margin: 0; border-radius: 26px 26px 0 0; min-height: 50dvh; padding-bottom: env(safe-area-inset-bottom); }
+  .panel { margin: 0; border-radius: 26px 26px 0 0; min-height: 50dvh; padding-bottom: var(--bottom); }
   .tabs { gap: 0; padding-inline: 8px; }
   .tabs button { font-size: clamp(12.5px, 3.8vw, 15px); padding: 0 6px; }
   .view { padding: 14px 16px 24px; }
@@ -442,7 +451,7 @@ dialog { border: 0; padding: 0; color: var(--ink); }
   .banner { padding: 14px; }
   .banner p { font-size: 15px; }
   .odds li { font-size: 12px; }
-  #drops { gap: 10px; padding: 16px 12px; }
+  #drops { gap: 10px; padding: calc(16px + var(--top)) 12px 16px; }
   .drop { width: min(150px, calc((100% - 20px) / 3)); min-height: 150px; }
   .shell { width: 78px; }
   .prize { padding: 10px 6px; font-size: 12px; }

@@ -1,16 +1,18 @@
 // Все звуки синтезируются на лету, аудиофайлов нет.
 let ctx = null;
 let muted = false;
+let asleep = false;
 
 /** Общий для звуков и музыки. Вызывать после нажатия игрока, иначе браузер не даст звучать. */
 export function audioContext() {
   ctx ??= new AudioContext();
-  if (ctx.state !== 'running' && !document.hidden) ctx.resume();
+  if (ctx.state !== 'running' && !asleep && !document.hidden) ctx.resume();
   return ctx;
 }
 
-/** Пока вкладка скрыта, всё молчит и не тратит заряд; музыка продолжится с того же места. */
+/** Пока игра скрыта, всё молчит и не тратит заряд; музыка продолжится с того же места. */
 export function pauseAudio(paused) {
+  asleep = paused;
   if (paused) ctx?.suspend();
   else ctx?.resume();
 }
@@ -18,7 +20,7 @@ export function pauseAudio(paused) {
 export const setMuted = (value) => { muted = value; };
 
 function tone(freq, { at = 0, length = 0.12, volume = 0.08, type = 'sine', to = freq } = {}) {
-  if (muted) return;
+  if (muted || asleep) return;
   audioContext();
   const start = ctx.currentTime + at;
   const osc = ctx.createOscillator();

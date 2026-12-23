@@ -41,6 +41,8 @@ export function createState(now = Date.now()) {
     days: 0, // сыгранных дней
     daysClaimed: 0, // за сколько из них получена награда
     lastDay: 0, // номер последнего сыгранного дня
+    adDay: 0, // день, когда смотрели рекламу за жетоны
+    adCount: 0, // роликов за этот день
     discovered: {}, // id персонажей, найденных хоть раз
     looks: {}, // купленные облики
     worn: {}, // id персонажа -> надетый облик
@@ -62,7 +64,7 @@ export function restoreState(raw, now = Date.now()) {
   if (!raw || typeof raw !== 'object' || raw.version !== SAVE_VERSION) return state;
   const num = (v) => (Number.isFinite(v) && v >= 0 ? v : 0);
   state.coins = num(raw.coins);
-  for (const key of ['pulls', 'pity', 'tokens', 'ingots', 'remelts', 'ssPity', 'days', 'daysClaimed', 'lastDay']) {
+  for (const key of ['pulls', 'pity', 'tokens', 'ingots', 'remelts', 'ssPity', 'days', 'daysClaimed', 'lastDay', 'adDay', 'adCount']) {
     state[key] = Math.floor(num(raw[key]));
   }
   state.daysClaimed = Math.min(state.daysClaimed, state.days);

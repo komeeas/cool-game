@@ -255,19 +255,38 @@ export function showRemelted(state, gained) {
     <button type="button" class="main-button" data-close>Начать новый заход</button>`);
 }
 
-export function showAbout() {
+/** cloud — прогресс хранится в аккаунте ВКонтакте. */
+export function showAbout({ cloud }) {
+  const saves = cloud
+    ? 'Прогресс хранится в твоём аккаунте ВКонтакте, поэтому на телефоне и компьютере он общий.'
+    : 'Прогресс хранится на этом устройстве, игра никуда его не отправляет. Если стереть данные браузера, он пропадёт, поэтому иногда сохраняй код в меню.';
   show(`
     <h2>${$('h1').textContent}</h2>
     <p>Кликай по монете, открывай капсулы и собирай команду, которая кликает за тебя. Собрав команду посильнее, переплавь монету и начни заново с прибавкой.</p>
-    <p class="about-note">Прогресс хранится на этом устройстве, игра никуда его не отправляет. Если стереть данные браузера, он пропадёт, поэтому иногда сохраняй код в меню.</p>
+    <p class="about-note">${saves}</p>
     <p class="about-note">Вопросы и ошибки: <a href="${SUPPORT.url}" target="_blank" rel="noopener">${SUPPORT.text}</a></p>
     <p class="muted about-note">Шрифты Dela Gothic One и Golos Text, лицензия SIL OFL</p>
     <button type="button" class="main-button" data-close autofocus>Закрыть</button>`);
 }
 
-export function showTabLost() {
+export function showAdReward(tokens) {
   show(`
-    <h2>Игра открыта в другой вкладке</h2>
+    <h2>+${tokenWord(tokens)}</h2>
+    <p>Спасибо за просмотр. Открыть капсулы за жетоны можно на вкладке «Гача».</p>
+    <button type="button" class="main-button" data-close autofocus>Хорошо</button>`);
+}
+
+export function showAdFailed() {
+  show(`
+    <h2>Реклама не показалась</h2>
+    <p>Такое бывает при плохой связи или если ролик закрыли раньше времени. Попробуй чуть позже.</p>
+    <button type="button" class="main-button" data-close autofocus>Закрыть</button>`);
+}
+
+/** where — где теперь играют: «в другой вкладке» или «на другом устройстве». */
+export function showTabLost(where = 'в другой вкладке') {
+  show(`
+    <h2>Игра открыта ${where}</h2>
     <p>Здесь она остановлена, чтобы сохранения не перепутались.</p>
     <button type="button" class="main-button" id="play-here">Играть здесь</button>`, false);
   $('#play-here').addEventListener('click', () => location.reload());
