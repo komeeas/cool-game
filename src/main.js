@@ -9,7 +9,8 @@ import { formatNumber } from './format.js';
 import { remelt, remeltGain } from './prestige.js';
 import { claimAchievement, claimAll, claimOrder, fillOrders } from './quests.js';
 import { claimTab, loadState, saveState } from './storage.js';
-import { setMuted, sound } from './sound.js';
+import { setMusic, wakeMusic } from './music.js';
+import { pauseAudio, setMuted, sound } from './sound.js';
 import { exportCode, readCode } from './transfer.js';
 import {
   confirmRemelt, confirmReset, showCharacter, showDaily, showLoaded, showOffline, showRemelted, showTabLost, showTransfer,
@@ -166,11 +167,13 @@ function renderAll() {
   renderTick();
 }
 
-function renderMute() {
+function renderSound() {
   setMuted(state.muted);
-  const button = $('#mute');
-  button.setAttribute('aria-pressed', String(state.muted));
-  button.setAttribute('aria-label', state.muted ? 'Включить звук' : 'Выключить звук');
+  setMusic(state.music);
+  $('#mute').setAttribute('aria-pressed', String(state.muted));
+  $('#mute').setAttribute('aria-label', state.muted ? 'Включить звуки' : 'Выключить звуки');
+  $('#music').setAttribute('aria-pressed', String(!state.music));
+  $('#music').setAttribute('aria-label', state.music ? 'Выключить музыку' : 'Включить музыку');
 }
 
 function offline() {
@@ -198,13 +201,22 @@ function tick() {
 
 $('#mute').addEventListener('click', () => {
   state.muted = !state.muted;
-  renderMute();
+  renderSound();
   save();
 });
 
-/** Начинает играть с другого состояния. Звук остаётся как был. Возвращает офлайн-доход. */
+$('#music').addEventListener('click', () => {
+  state.music = !state.music;
+  renderSound();
+  save();
+});
+
+// Браузер разрешает звук только после нажатия, поэтому музыка вступает с первым кликом.
+for (const type of ['click', 'keydown']) document.addEventListener(type, () => { if (active) wakeMusic(); });
+
+/** Начинает играть с другого состояния. Звук и музыка остаются как были. Возвращает офлайн-доход. */
 function replaceState(next) {
-  state = Object.assign(next, { muted: state.muted });
+  state = Object.assign(next, { muted: state.muted, music: state.music });
   fillOrders(state);
   visit(state);
   timers = {};
@@ -232,12 +244,13 @@ $('#transfer').addEventListener('click', () => showTransfer({
 
 claimTab(() => {
   active = false;
+  setMusic(false);
   showTabLost();
 });
 
 fillOrders(state);
 visit(state);
-renderMute();
+renderSound();
 offline();
 renderAll();
 save();
@@ -245,5 +258,8 @@ save();
 if (pendingDays(state) && state.stats.clicks > 0) whenClosed(() => { if (active) openDaily(); });
 setInterval(tick, TICK_MS);
 setInterval(save, SAVE_MS);
-document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) save();
+  pauseAudio(document.hidden);
+});
 window.addEventListener('pagehide', save);

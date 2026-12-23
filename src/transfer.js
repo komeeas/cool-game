@@ -12,9 +12,9 @@ function checksum(text) {
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
-/** Звук — настройка устройства, поэтому в код не попадает. */
+/** Звук и музыка — настройки устройства, поэтому в код не попадают. */
 export function exportCode(state, now = Date.now()) {
-  const { muted, night, effects, ...progress } = state;
+  const { muted, music, night, effects, ...progress } = state;
   const body = btoa(JSON.stringify({ ...progress, lastSeen: now })).replace(/=+$/, '');
   return `${PREFIX}:${body}:${checksum(body)}`;
 }

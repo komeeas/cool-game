@@ -367,6 +367,8 @@ dialog { border: 0; padding: 0; color: var(--ink); }
   .game { display: block; height: auto; }
   .stage { height: min(66dvh, 118vw); min-height: 400px; padding: 14px 14px 10px; }
   .coins { font-size: 34px; }
+  .stage-buttons { gap: 6px; }
+  .stage-buttons .icon-button { width: 44px; height: 44px; }
   .rates { margin-top: 4px; font-size: 15px; }
   .panel { margin: 0; border-radius: 26px 26px 0 0; min-height: 50dvh; padding-bottom: env(safe-area-inset-bottom); }
   .tabs { gap: 0; padding-inline: 8px; }
