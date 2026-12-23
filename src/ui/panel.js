@@ -3,7 +3,7 @@ import { ABILITY_TEXT } from '../abilities.js';
 import { BANNER, CHARACTERS, DAILY, LOOKS, RANKS, SPECIAL_RANK, UPGRADES } from '../config.js';
 import {
   bonusChance, characterById, characterIncome, discountFactor, fusionChance, pityLimit, priceFactor, pullPrice,
-  pullsToPity, pullsToSS, rankOdds, upgradeCost,
+  pullsToPity, pullsToSS, rankOdds, upgradeCost, withoutBoosts,
 } from '../game.js';
 import { formatDuration, formatNumber, formatPercent, plural } from '../format.js';
 import { lookStatus, wornLook } from '../looks.js';
@@ -202,7 +202,7 @@ export function createPanel({ getBanner, onPull, onTokens, onUpgrade, onPick, on
       const body = `<span class="card-rank">${c.rank}</span><img src="${pinUrl(c.id, lv ? wornLook(state, c.id) : null)}" alt="" loading="lazy">`;
       return lv
         ? `<li><button type="button" class="card" data-rank="${c.rank}" data-id="${c.id}">${body}
-            <strong>${c.name}</strong><span>${c.rank === SPECIAL_RANK ? `Дней ${state.days}` : `Ур. ${lv}`} · ${formatNumber(characterIncome({ ...state, effects: {} }, c.id))}/с</span></button></li>`
+            <strong>${c.name}</strong><span>${c.rank === SPECIAL_RANK ? `Дней ${state.days}` : `Ур. ${lv}`} · ${formatNumber(characterIncome(withoutBoosts(state), c.id))}/&NoBreak;с</span></button></li>`
         : `<li><div class="card locked" data-rank="${c.rank}">${body}<strong>${state.discovered[c.id] ? c.name : 'Не найден'}</strong><span>${state.discovered[c.id] ? 'Найди снова' : HOW_TO_GET[c.rank] ?? `Ранг ${c.rank}`}</span></div></li>`;
     }).join('');
     renderAffordable(state);

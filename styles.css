@@ -66,6 +66,7 @@ button:disabled { cursor: default; }
 .coins img { width: .95em; height: .95em; }
 .rates span:empty { display: none; }
 .rates { display: flex; flex-wrap: wrap; gap: 2px 20px; margin-top: 8px; font-weight: 600; }
+#ad-bonus { color: var(--gold); font-weight: 700; font-variant-numeric: tabular-nums; }
 
 .score { padding-right: 62px; }
 .stage-buttons { position: absolute; top: 0; right: 0; display: grid; gap: 10px; }
@@ -217,7 +218,7 @@ body:has(dialog[open]) :is(.visitor, .visitor img) { animation-play-state: pause
 #achievements-hint { margin-bottom: 12px; font-size: 15px; text-wrap: balance; }
 .quests .bar::before, #forge-bar::before { background: var(--blue); }
 
-/* Реклама за жетоны, только во ВКонтакте */
+/* Реклама за двойной доход, только во ВКонтакте */
 .ad-offer { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 16px; padding: 14px 16px; border-radius: 18px; background: var(--soft); }
 .ad-offer h3 { font-size: 16px; font-weight: 700; }
 .ad-offer p { margin-top: 2px; font-size: 14px; text-wrap: pretty; }

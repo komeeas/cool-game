@@ -1,4 +1,4 @@
-// Жетоны за просмотр рекламы. Просмотры считаются по календарным дням игрока.
+// Двойной доход за просмотр рекламы. Просмотры считаются по календарным дням игрока.
 import { AD } from './config.js';
 import { dayNumber } from './daily.js';
 
@@ -6,12 +6,12 @@ export const adsLeft = (state, date = new Date()) => (
   state.adDay === dayNumber(date) ? Math.max(0, AD.perDay - state.adCount) : AD.perDay
 );
 
-/** Начисляет награду за досмотренный ролик. Возвращает число жетонов. */
+/** Усиливает доход за досмотренный ролик. Если усиление ещё идёт, время прибавляется. Возвращает, дана ли награда. */
 export function rewardAd(state, date = new Date()) {
-  if (!adsLeft(state, date)) return 0;
+  if (!adsLeft(state, date)) return false;
   const today = dayNumber(date);
   state.adCount = state.adDay === today ? state.adCount + 1 : 1;
   state.adDay = today;
-  state.tokens += AD.tokens;
-  return AD.tokens;
+  state.adBoost += AD.seconds;
+  return true;
 }

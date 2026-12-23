@@ -34,6 +34,12 @@ export function formatDuration(seconds) {
   return `${hours}${NB}ч${minutes % 60 ? ` ${minutes % 60}${NB}мин` : ''}`;
 }
 
+/** Обратный отсчёт: 9:41. */
+export function formatClock(seconds) {
+  const whole = Math.ceil(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+}
+
 export function plural(n, one, few, many) {
   const tail = n % 100;
   if (tail >= 11 && tail <= 14) return many;

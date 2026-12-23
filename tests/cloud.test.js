@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import { adsLeft, rewardAd } from '../src/ads.js';
 import { createCloud } from '../src/cloud.js';
 import { ACHIEVEMENTS, AD, CHARACTERS, GUIDE, LOOKS, ORDERS, UPGRADES } from '../src/config.js';
-import { createState, restoreState } from '../src/game.js';
+import { play } from '../src/events.js';
+import { collectOffline, createState, steadyIncome, teamIncome } from '../src/game.js';
 import { remelt } from '../src/prestige.js';
+import { exportCode, readCode } from '../src/transfer.js';
 
 /** Облако в памяти. fail(n) обрывает связь после n записей. */
 function memory() {
@@ -123,17 +125,40 @@ test('облако: сохранение более новой версии иг
   assert.deepEqual(storage.data, before);
 });
 
-test('реклама: жетоны только за положенное число роликов в день, назавтра счёт с начала', () => {
-  const state = createState();
-  const day = (n) => new Date(2026, 11, n, 12);
-  assert.equal(adsLeft(state, day(22)), AD.perDay);
-  for (let i = 1; i <= AD.perDay; i += 1) assert.equal(rewardAd(state, day(22)), AD.tokens);
-  assert.equal(rewardAd(state, day(22)), 0);
-  assert.equal(state.tokens, AD.perDay * AD.tokens);
+const day = (n) => new Date(2026, 11, n, 12);
 
-  const saved = restoreState(JSON.parse(JSON.stringify(state)));
+test('реклама: усиление только за положенное число роликов в день, назавтра счёт с начала', () => {
+  const state = createState();
+  assert.equal(adsLeft(state, day(22)), AD.perDay);
+  for (let i = 1; i <= AD.perDay; i += 1) {
+    assert.equal(rewardAd(state, day(22)), true);
+    assert.equal(state.adBoost, AD.seconds * i, 'время складывается');
+  }
+  assert.equal(rewardAd(state, day(22)), false);
+  assert.equal(state.adBoost, AD.seconds * AD.perDay);
+  assert.equal(state.tokens, 0);
+
+  const saved = readCode(exportCode(state)).state;
   saved.earned = 1e9;
   remelt(saved);
   assert.equal(adsLeft(saved, day(22)), 0, 'перезапуск и переплавка счёт не сбрасывают');
   assert.equal(adsLeft(saved, day(23)), AD.perDay);
+  assert.equal(saved.adBoost, AD.seconds * AD.perDay, 'усиление тоже остаётся');
+});
+
+test('реклама: доход вдвое больше ровно на срок усиления, офлайн и цели считаются без него', () => {
+  const state = Object.assign(createState(0), { team: { cat: 1 } });
+  const income = teamIncome(state);
+  const calm = structuredClone(state);
+  rewardAd(state, day(22));
+  assert.equal(teamIncome(state), income * AD.income);
+  assert.equal(steadyIncome(state), income);
+  assert.equal(collectOffline(structuredClone(state), 3600e3).amount, collectOffline(calm, 3600e3).amount);
+
+  state.effects.gold = 15; // золотая монета умножает поверх рекламы
+  assert.equal(teamIncome(state), income * AD.income * 3);
+  state.effects = {};
+  play(state, {}, AD.seconds + 100, () => 0.5);
+  assert.equal(state.adBoost, 0);
+  assert.ok(Math.abs(state.coins - income * (AD.seconds * AD.income + 100)) < income * 5);
 });

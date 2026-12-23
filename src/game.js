@@ -1,6 +1,6 @@
 // Правила игры без DOM: всё можно проверить тестами и прогнать в симуляции.
 import {
-  ACHIEVEMENT_INCOME, ACHIEVEMENTS, BANNER, CHARACTERS, CLICK_TEAM_SHARE, ECONOMY, EVENTS, GUIDE, LEGACY_ECONOMY, LOOKS, LEVEL_MILESTONES, OFFLINE,
+  ACHIEVEMENT_INCOME, ACHIEVEMENTS, AD, BANNER, CHARACTERS, CLICK_TEAM_SHARE, ECONOMY, EVENTS, GUIDE, LEGACY_ECONOMY, LOOKS, LEVEL_MILESTONES, OFFLINE,
   ORDERS, PITY_RANK, PRESTIGE,
   PULL_PRICE, RANKS, RARE_RANK, UPGRADES,
 } from './config.js';
@@ -43,6 +43,7 @@ export function createState(now = Date.now()) {
     lastDay: 0, // номер последнего сыгранного дня
     adDay: 0, // день, когда смотрели рекламу за жетоны
     adCount: 0, // роликов за этот день
+    adBoost: 0, // сколько секунд ещё действует усиление за рекламу; пока игра закрыта, время стоит
     discovered: {}, // id персонажей, найденных хоть раз
     looks: {}, // купленные облики
     worn: {}, // id персонажа -> надетый облик
@@ -67,6 +68,7 @@ export function restoreState(raw, now = Date.now()) {
   for (const key of ['pulls', 'pity', 'tokens', 'ingots', 'remelts', 'ssPity', 'days', 'daysClaimed', 'lastDay', 'adDay', 'adCount']) {
     state[key] = Math.floor(num(raw[key]));
   }
+  state.adBoost = num(raw.adBoost);
   state.daysClaimed = Math.min(state.daysClaimed, state.days);
   const legacy = raw.economy !== ECONOMY;
   if (legacy) state.pulls = legacyPulls(state.pulls);
@@ -153,11 +155,14 @@ export const nextMilestone = (level) => LEVEL_MILESTONES.find((m) => m > level) 
 
 const eventPower = (state, id, key) => (state.effects[id] > 0 ? EVENTS.kinds.find((e) => e.id === id)[key] : 1);
 
+/** Состояние без временных усилений: событий и рекламы. */
+export const withoutBoosts = (state) => ({ ...state, effects: {}, adBoost: 0 });
+
 /** Сколько монет персонаж из команды приносит за один свой клик. */
 export const clickPower = (state, id) => (
   characterById[id].power * levelMultiplier(state.team[id])
     * ingotMultiplier(state.ingots) * achievementMultiplier(state) * hitBoost(state, id)
-    * eventPower(state, 'gold', 'income')
+    * eventPower(state, 'gold', 'income') * (state.adBoost > 0 ? AD.income : 1)
 );
 
 /** Секунд между кликами персонажа с учётом ускорения. */
@@ -178,8 +183,8 @@ export function teamIncome(state) {
   return Object.keys(state.team).reduce((sum, id) => sum + characterIncome(state, id), 0);
 }
 
-/** Доход без временных усилений от событий: по нему считаются цели и награды. */
-export const steadyIncome = (state) => teamIncome({ ...state, effects: {} });
+/** Доход без временных усилений: по нему считаются цели, награды и офлайн. */
+export const steadyIncome = (state) => teamIncome(withoutBoosts(state));
 
 /** Обычный клик игрока, без ударов Осьминога. */
 export const playerClickValue = (state) => (

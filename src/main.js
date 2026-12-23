@@ -141,9 +141,9 @@ const ads = createAds({
     const watched = await vk.showAd();
     pauseAudio(asleep);
     if (!active) return;
-    const tokens = watched ? rewardAd(state) : 0;
-    reward(tokens);
-    if (tokens) showAdReward(tokens);
+    const rewarded = watched && rewardAd(state);
+    reward(rewarded);
+    if (rewarded) showAdReward(state);
     else showAdFailed();
   },
 });
@@ -158,8 +158,8 @@ const events = createEvents({
   },
 });
 
-function reward(tokens) {
-  if (!tokens) return;
+function reward(got) {
+  if (!got) return;
   sound.reward();
   save();
   renderAll();

@@ -1,4 +1,4 @@
-// Предложение посмотреть рекламу за жетоны. Видно, только когда ролик уже загружен.
+// Предложение посмотреть рекламу за двойной доход. Видно, только когда ролик уже загружен.
 import { adsLeft } from '../ads.js';
 import { AD } from '../config.js';
 import { isOpen } from '../guide.js';
@@ -26,7 +26,9 @@ export function createAds({ isReady, onWatch }) {
       if (offer.hidden) return;
       button.disabled = watching;
       setText(button, watching ? 'Загружаем' : 'Смотреть');
-      setText($('#ad-text'), `Посмотри рекламу и получи ${AD.tokens} ${plural(AD.tokens, 'жетон', 'жетона', 'жетонов')}. Сегодня осталось ${left}.`);
+      const minutes = AD.seconds / 60;
+      const time = `${minutes} ${plural(minutes, 'минуту', 'минуты', 'минут')}`;
+      setText($('#ad-text'), `${state.adBoost > 0 ? 'Ещё ' : ''}${time} за просмотр рекламы. Сегодня осталось ${left}.`);
     },
   };
 }
