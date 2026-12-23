@@ -246,6 +246,19 @@ body:has(dialog[open]) :is(.visitor, .visitor img) { animation-play-state: pause
 .locked img { filter: brightness(0) saturate(0); opacity: .16; }
 
 .team-hint { margin-bottom: 14px; font-size: 15px; color: var(--muted); }
+.team-hint b { color: var(--ink); white-space: nowrap; }
+#view-team h2 { margin-top: 0; }
+.card em { margin-top: 6px; padding: 4px 9px; border-radius: 8px; background: var(--ink); color: #fff; font-style: normal; font-weight: 700; }
+.card em[data-status=sale] { background: #fff; color: var(--ink); }
+
+.looks { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin: 6px 0 12px; }
+.looks button { display: grid; justify-items: center; gap: 4px; padding: 10px 8px; border-radius: 16px; background: var(--soft); font-size: 15px; }
+.looks button[aria-pressed=true] { box-shadow: inset 0 0 0 3px var(--ink); }
+.looks img { width: 72px; aspect-ratio: 1; }
+#info .quiet-button.wide { width: 100%; margin-top: 14px; }
+#info .quiet-button.wide + .main-button { margin-top: 10px; }
+#info .looks ~ .main-button { margin-top: 12px; }
+#info .looks ~ .text-button { display: block; margin: 8px auto -10px; }
 
 /* ---------- Окна ---------- */
 dialog { border: 0; padding: 0; color: var(--ink); }

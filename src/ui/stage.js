@@ -2,6 +2,7 @@
 import { ABILITIES, CHARACTERS } from '../config.js';
 import { achievementMultiplier, ingotMultiplier, playerClickValue, teamIncome } from '../game.js';
 import { formatNumber, formatPercent } from '../format.js';
+import { wornLook } from '../looks.js';
 import { $, calmMotion, pinUrl, setText } from './dom.js';
 
 const RING = 40.5; // радиус кольца, % от размера арены
@@ -65,11 +66,14 @@ export function createStage({ onClick, onPick }) {
           el.className = 'pin';
           el.dataset.id = c.id;
           el.setAttribute('aria-label', `${c.name}, ранг ${c.rank}`);
-          el.innerHTML = `<img src="${pinUrl(c.id)}" alt="" draggable="false">`;
+          el.innerHTML = `<img alt="" draggable="false">`;
           team.append(el);
           pin = { el };
           pins.set(c.id, pin);
         }
+        const src = pinUrl(c.id, wornLook(state, c.id));
+        if (pin.src !== src) pin.el.firstElementChild.src = src;
+        pin.src = src;
         pin.dx = Math.sin(angle);
         pin.dy = -Math.cos(angle);
         pin.el.style.left = `${50 + RING * pin.dx}%`;

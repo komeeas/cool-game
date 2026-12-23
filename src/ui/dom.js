@@ -6,5 +6,6 @@ export function setText(el, text) {
 }
 
 export const calmMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-export const pinUrl = (id) => `assets/pins/${id}.webp`;
+/** Картинка персонажа, в облике look или обычная. */
+export const pinUrl = (id, look = null) => (look ? `assets/looks/${look}.webp` : `assets/pins/${id}.webp`);
 export const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });

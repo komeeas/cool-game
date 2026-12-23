@@ -6,6 +6,7 @@ import { bannerAt } from './banners.js';
 import { catchEvent, play } from './events.js';
 import { claimDay, pendingDays, visit } from './daily.js';
 import { formatNumber } from './format.js';
+import { buyLook, wearLook } from './looks.js';
 import { remelt, remeltGain } from './prestige.js';
 import { claimAchievement, claimAll, claimOrder, fillOrders } from './quests.js';
 import { claimTab, loadState, saveState } from './storage.js';
@@ -13,7 +14,7 @@ import { setMusic, wakeMusic } from './music.js';
 import { pauseAudio, setMuted, sound } from './sound.js';
 import { exportCode, readCode } from './transfer.js';
 import {
-  confirmRemelt, confirmReset, showCharacter, showDaily, showLoaded, showOffline, showRemelted, showTabLost, showTransfer,
+  confirmRemelt, confirmReset, showCharacter, showDaily, showLoaded, showLooks, showOffline, showRemelted, showTabLost, showTransfer,
   whenClosed,
 } from './ui/dialogs.js';
 import { $, setText } from './ui/dom.js';
@@ -47,7 +48,7 @@ const stage = createStage({
     renderTick();
     return click;
   },
-  onPick: (id) => showCharacter(state, id),
+  onPick: openCharacter,
 });
 
 const getBanner = () => bannerAt(Date.now());
@@ -63,7 +64,8 @@ const panel = createPanel({
     save();
     renderAll();
   },
-  onPick: (id) => showCharacter(state, id),
+  onPick: openCharacter,
+  onLook: openLooks,
 });
 
 const quests = createQuests({
@@ -127,8 +129,27 @@ function doTokens(onBanner) {
 function showCapsules(results, again) {
   save();
   renderAll();
-  reveal.show(results, again);
+  reveal.show(state, results, again);
   reveal.renderAffordable(state);
+}
+
+function openCharacter(id) {
+  showCharacter(state, id, () => openLooks(id));
+}
+
+/** look — какой облик показать сразу, по умолчанию надетый. */
+function openLooks(character, look) {
+  const apply = (done, play) => {
+    if (!done) return;
+    play();
+    save();
+    renderAll();
+  };
+  showLooks(state, character, {
+    look,
+    onBuy: (id) => apply(buyLook(state, id), sound.reward),
+    onWear: (id) => apply(wearLook(state, character, id), sound.buy),
+  });
 }
 
 function openDaily() {

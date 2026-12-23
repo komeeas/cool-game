@@ -1,11 +1,12 @@
 // Правая панель: вкладки, гача с улучшениями и команда.
 import { ABILITY_TEXT } from '../abilities.js';
-import { BANNER, CHARACTERS, DAILY, RANKS, SPECIAL_RANK, UPGRADES } from '../config.js';
+import { BANNER, CHARACTERS, DAILY, LOOKS, RANKS, SPECIAL_RANK, UPGRADES } from '../config.js';
 import {
   bonusChance, characterById, characterIncome, discountFactor, fusionChance, pityLimit, priceFactor, pullPrice,
   pullsToPity, pullsToSS, rankOdds, upgradeCost,
 } from '../game.js';
 import { formatDuration, formatNumber, formatPercent, plural } from '../format.js';
+import { lookStatus, wornLook } from '../looks.js';
 import { $, pinUrl, setText } from './dom.js';
 
 /** Как меняется эффект улучшения: [подпись, функция значения от состояния]. */
@@ -21,7 +22,7 @@ const HOW_TO_GET = { SS: 'Только с баннера', [SPECIAL_RANK]: `За
 const capsules = (n) => `${n} ${plural(n, 'капсулу', 'капсулы', 'капсул')}`;
 
 /** getBanner() возвращает баннер, который идёт сейчас. */
-export function createPanel({ getBanner, onPull, onTokens, onUpgrade, onPick, onTab }) {
+export function createPanel({ getBanner, onPull, onTokens, onUpgrade, onPick, onLook, onTab }) {
   const tabs = [...document.querySelectorAll('[role=tab]')];
   function selectTab(tab) {
     for (const t of tabs) {
@@ -101,6 +102,34 @@ export function createPanel({ getBanner, onPull, onTokens, onUpgrade, onPick, on
     if (onBanner) setText($('#banner-time'), `Ещё ${formatDuration(Math.max(60, (banner.endsAt - Date.now()) / 1000))}`);
   }
 
+  const teamModes = [[$('#mode-pins'), $('#team-pins')], [$('#mode-looks'), $('#team-looks')]];
+  for (const [button, part] of teamModes) {
+    button.addEventListener('click', () => {
+      for (const [other, view] of teamModes) {
+        other.setAttribute('aria-pressed', String(view === part));
+        view.hidden = view !== part;
+      }
+    });
+  }
+  $('#looks').addEventListener('click', (e) => {
+    const card = e.target.closest('button[data-look]');
+    if (card) onLook(card.dataset.id, card.dataset.look);
+  });
+
+  function renderLooks(state) {
+    setText($('#looks-count'), `${Object.keys(state.looks).length} из ${LOOKS.length}`);
+    setText($('#looks-tokens'), `У тебя ${state.tokens} ${plural(state.tokens, 'жетон', 'жетона', 'жетонов')}`);
+    $('#looks').innerHTML = LOOKS.map((l) => {
+      const c = characterById[l.character];
+      const status = lookStatus(state, l.id);
+      const text = { worn: 'Надет', owned: 'Куплен', sale: `${l.price} ${plural(l.price, 'жетон', 'жетона', 'жетонов')}` }[status];
+      const image = `<span class="card-rank">${c.rank}</span><img src="${pinUrl(c.id, l.id)}" alt="" loading="lazy">`;
+      return status === 'locked'
+        ? `<li><div class="card locked" data-rank="${c.rank}">${image}<strong>Нет персонажа</strong><span>Найди его в капсулах</span></div></li>`
+        : `<li><button type="button" class="card" data-rank="${c.rank}" data-id="${c.id}" data-look="${l.id}">${image}<strong>${l.name}</strong><span>${c.name}</span><em data-status="${status}">${text}</em></button></li>`;
+    }).join('');
+  }
+
   $('#collection').addEventListener('click', (e) => {
     const card = e.target.closest('button[data-id]');
     if (card) onPick(card.dataset.id);
@@ -164,11 +193,12 @@ export function createPanel({ getBanner, onPull, onTokens, onUpgrade, onPick, on
       button.setAttribute('aria-label', maxed ? `${u.name}: максимум` : `Улучшить «${u.name}» за ${formatNumber(prices[u.id])}`);
     }
 
+    renderLooks(state);
     const found = Object.keys(state.team).length;
     setText($('#found'), `${found} из ${CHARACTERS.length}`);
     $('#collection').innerHTML = [...CHARACTERS].reverse().map((c) => {
       const lv = state.team[c.id];
-      const body = `<span class="card-rank">${c.rank}</span><img src="${pinUrl(c.id)}" alt="" loading="lazy">`;
+      const body = `<span class="card-rank">${c.rank}</span><img src="${pinUrl(c.id, lv ? wornLook(state, c.id) : null)}" alt="" loading="lazy">`;
       return lv
         ? `<li><button type="button" class="card" data-rank="${c.rank}" data-id="${c.id}">${body}
             <strong>${c.name}</strong><span>${c.rank === SPECIAL_RANK ? `Дней ${state.days}` : `Ур. ${lv}`} · ${formatNumber(characterIncome({ ...state, effects: {} }, c.id))}/с</span></button></li>`

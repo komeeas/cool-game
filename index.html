@@ -122,9 +122,20 @@
       </div>
 
       <div class="view" id="view-team" role="tabpanel" aria-labelledby="tab-team" hidden>
-        <h2>Найдено <span id="found"></span></h2>
-        <p class="team-hint">Нажми на персонажа, чтобы узнать его способность.</p>
-        <ul class="collection" id="collection"></ul>
+        <div class="modes" role="group" aria-label="Что показать">
+          <button type="button" id="mode-pins" aria-pressed="true">Персонажи</button>
+          <button type="button" id="mode-looks" aria-pressed="false">Облики</button>
+        </div>
+        <div id="team-pins">
+          <h2>Найдено <span id="found"></span></h2>
+          <p class="team-hint">Нажми на персонажа, чтобы узнать его способность.</p>
+          <ul class="collection" id="collection"></ul>
+        </div>
+        <div id="team-looks" hidden>
+          <h2>Куплено <span id="looks-count"></span></h2>
+          <p class="team-hint">Облик меняет вид персонажа, доход остаётся прежним. <b id="looks-tokens"></b></p>
+          <ul class="collection" id="looks"></ul>
+        </div>
       </div>
 
       <div class="view" id="view-forge" role="tabpanel" aria-labelledby="tab-forge" hidden>
@@ -146,7 +157,7 @@
         <button type="button" class="main-button" id="remelt"></button>
         <div class="trade">
           <div><h3>Сгорит</h3><ul><li>Монеты</li><li>Команда и уровни</li><li>Улучшения гачи</li><li>Поручения</li></ul></div>
-          <div><h3>Останется</h3><ul><li>Слитки и их бонус</li><li>Жетоны</li><li>Достижения</li><li>Персонажи SS, но с 1 уровня</li><li>Черепаха и её дни</li></ul></div>
+          <div><h3>Останется</h3><ul><li>Слитки и их бонус</li><li>Жетоны и облики</li><li>Достижения</li><li>Персонажи SS, но с 1 уровня</li><li>Черепаха и её дни</li></ul></div>
         </div>
       </div>
     </section>

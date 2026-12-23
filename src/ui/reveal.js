@@ -2,12 +2,13 @@
 import { RANKS } from '../config.js';
 import { ABILITY_TEXT } from '../abilities.js';
 import { characterById } from '../game.js';
+import { wornLook } from '../looks.js';
 import { sound } from '../sound.js';
 import { $, calmMotion, pinUrl, setText, wait } from './dom.js';
 
 const rankIndex = Object.fromEntries(RANKS.map((r, i) => [r.id, i]));
 
-function capsule(result, index) {
+function capsule(result, index, state) {
   const c = characterById[result.id];
   const status = result.isNew ? 'Новый' : `+${result.gained} ур. → ${result.level}`;
   const extra = result.guaranteed ? 'Гарант' : result.bonus ? 'Бесплатно' : '';
@@ -15,7 +16,7 @@ function capsule(result, index) {
     <div class="shell"><i class="top"></i><i class="bottom"></i></div>
     <div class="prize">
       <span class="prize-rank">${result.rank}</span>
-      <img src="${pinUrl(result.id)}" alt="">
+      <img src="${pinUrl(result.id, wornLook(state, result.id))}" alt="">
       <strong>${c.name}</strong>
       <span class="${result.isNew ? 'new' : ''}">${status}</span>
       <p class="prize-ability"><b>${ABILITY_TEXT[result.id][0]}.</b> ${ABILITY_TEXT[result.id][1]}</p>
@@ -72,12 +73,12 @@ export function createReveal() {
       setText($('#again-label'), last.next.label);
       setText($('.price', again), last.next.price);
     },
-    async show(results, repeat) {
+    async show(state, results, repeat) {
       run += 1;
       const current = run;
       last = { results, again: repeat, next: null };
       list.className = results.length === 1 ? 'single' : '';
-      list.innerHTML = results.map(capsule).join('');
+      list.innerHTML = results.map((r, i) => capsule(r, i, state)).join('');
       actions.hidden = true;
       skip.hidden = false;
       if (!dialog.open) dialog.showModal();
