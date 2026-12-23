@@ -2,12 +2,24 @@
 let ctx = null;
 let muted = false;
 
+/** Общий для звуков и музыки. Вызывать после нажатия игрока, иначе браузер не даст звучать. */
+export function audioContext() {
+  ctx ??= new AudioContext();
+  if (ctx.state !== 'running' && !document.hidden) ctx.resume();
+  return ctx;
+}
+
+/** Пока вкладка скрыта, всё молчит и не тратит заряд; музыка продолжится с того же места. */
+export function pauseAudio(paused) {
+  if (paused) ctx?.suspend();
+  else ctx?.resume();
+}
+
 export const setMuted = (value) => { muted = value; };
 
 function tone(freq, { at = 0, length = 0.12, volume = 0.08, type = 'sine', to = freq } = {}) {
   if (muted) return;
-  ctx ??= new AudioContext();
-  if (ctx.state === 'suspended') ctx.resume();
+  audioContext();
   const start = ctx.currentTime + at;
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();

@@ -46,6 +46,7 @@ export function createState(now = Date.now()) {
     stats: Object.fromEntries(STATS.map((key) => [key, 0])),
     lastSeen: now,
     muted: false,
+    music: true,
     // Не сохраняется: игра обновляет это по часам игрока.
     night: false,
     effects: {}, // усиления от событий: id -> сколько секунд осталось
@@ -96,6 +97,8 @@ export function restoreState(raw, now = Date.now()) {
   // Если часы перевели назад, доход за отсутствие просто не начисляется.
   state.lastSeen = Number.isFinite(raw.lastSeen) ? Math.min(raw.lastSeen, now) : now;
   state.muted = raw.muted === true;
+  // Музыки раньше не было: кто выключил звук, тому её не включаем.
+  state.music = typeof raw.music === 'boolean' ? raw.music : !state.muted;
   return state;
 }
 
