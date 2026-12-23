@@ -1,6 +1,6 @@
 // Правила игры без DOM: всё можно проверить тестами и прогнать в симуляции.
 import {
-  ACHIEVEMENT_INCOME, ACHIEVEMENTS, BANNER, CHARACTERS, CLICK_TEAM_SHARE, ECONOMY, EVENTS, LEGACY_ECONOMY, LOOKS, LEVEL_MILESTONES, OFFLINE,
+  ACHIEVEMENT_INCOME, ACHIEVEMENTS, BANNER, CHARACTERS, CLICK_TEAM_SHARE, ECONOMY, EVENTS, GUIDE, LEGACY_ECONOMY, LOOKS, LEVEL_MILESTONES, OFFLINE,
   ORDERS, PITY_RANK, PRESTIGE,
   PULL_PRICE, RANKS, RARE_RANK, UPGRADES,
 } from './config.js';
@@ -44,6 +44,7 @@ export function createState(now = Date.now()) {
     discovered: {}, // id персонажей, найденных хоть раз
     looks: {}, // купленные облики
     worn: {}, // id персонажа -> надетый облик
+    guide: {}, // прочитанные подсказки обучения
     achievements: Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, 0])), // полученных ступеней
     stats: Object.fromEntries(STATS.map((key) => [key, 0])),
     lastSeen: now,
@@ -77,6 +78,8 @@ export function restoreState(raw, now = Date.now()) {
     state.looks[l.id] = true;
     if (raw.worn?.[l.character] === l.id) state.worn[l.character] = l.id;
   }
+  // Обучения раньше не было: кто уже играл, тому открыто всё и подсказки не нужны.
+  for (const { id } of GUIDE) if (!raw.guide || raw.guide[id] === true) state.guide[id] = true;
   for (const u of UPGRADES) state.upgrades[u.id] = Math.min(u.max, Math.floor(num(raw.upgrades?.[u.id])));
   if (raw.stats && typeof raw.stats === 'object') {
     state.earned = num(raw.earned) * (legacy ? PRESTIGE.unlock / LEGACY_ECONOMY.unlock : 1);

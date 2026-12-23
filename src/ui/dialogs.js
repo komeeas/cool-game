@@ -1,5 +1,5 @@
 import { ABILITY_TEXT, daysBonus, offlineRate } from '../abilities.js';
-import { PRESTIGE, SPECIAL_RANK } from '../config.js';
+import { PRESTIGE, SPECIAL_RANK, SUPPORT } from '../config.js';
 import { dailyWeek, pendingDays, rewardOf } from '../daily.js';
 import {
   achievementMultiplier, characterById, characterIncome, clickInterval, clickPower, ingotMultiplier, nextMilestone,
@@ -39,7 +39,7 @@ function abilityBlock(id, state) {
   return `<div class="ability"><h3>${name}</h3><p>${text}</p>${now}</div>`;
 }
 
-/** onLooks открывает облики персонажа. */
+/** onLooks открывает облики персонажа, null — облики ещё не открылись. */
 export function showCharacter(state, id, onLooks) {
   const c = characterById[id];
   const level = state.team[id];
@@ -57,7 +57,7 @@ export function showCharacter(state, id, onLooks) {
       <div><dt>Доход</dt><dd>${formatNumber(characterIncome(state, id))}/с</dd></div>
     </dl>
     <p class="muted">${special ? 'Доход растёт с каждым новым днём в игре. При переплавке она остаётся с тобой.' : next ? `На ${next} уровне доход удвоится. Уровень растёт за дубли.` : 'Все удвоения дохода получены.'}</p>
-    ${looksOf(id).length ? '<button type="button" class="quiet-button wide" id="open-looks">Сменить облик</button>' : ''}
+    ${onLooks && looksOf(id).length ? '<button type="button" class="quiet-button wide" id="open-looks">Сменить облик</button>' : ''}
     <button type="button" class="main-button" data-close>Закрыть</button>`);
   $('#open-looks')?.addEventListener('click', onLooks);
 }
@@ -148,7 +148,7 @@ function showSpecial(state, { character }) {
 
 const CODE_ERRORS = {
   empty: 'Сначала вставь код в поле.',
-  unknown: 'Это не код игры. Он начинается с MONETKA1.',
+  unknown: 'Это не код игры. Он начинается с KAPSULMON1.',
   broken: 'Код скопирован не целиком. Скопируй его ещё раз кнопкой в игре.',
   newer: 'Этот код из более новой версии игры. Обнови страницу и попробуй снова.',
 };
@@ -175,7 +175,7 @@ export function showTransfer({ getState, getCode, readCode, onLoad }) {
       <textarea id="code-out" rows="3" readonly aria-label="Код сохранения" spellcheck="false"></textarea>
       <button type="button" class="main-button" id="code-copy" autofocus>Скопировать код</button>
       <h3>Загрузить код</h3>
-      <textarea id="code-in" rows="3" placeholder="MONETKA1:…" aria-label="Код для загрузки" aria-describedby="code-error" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      <textarea id="code-in" rows="3" placeholder="KAPSULMON1:…" aria-label="Код для загрузки" aria-describedby="code-error" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
       <p class="error" id="code-error" role="alert" hidden></p>
       <button type="button" class="quiet-button" id="code-load">Загрузить</button>
       <button type="button" class="text-button" data-close>Закрыть</button>
@@ -253,6 +253,16 @@ export function showRemelted(state, gained) {
     <p>Монета отлита заново. Теперь слитки дают +${formatPercent(ingotMultiplier(state.ingots) - 1)} к доходу, а переплавки +${luck} к удаче.</p>
     ${state.tokens ? `<p>Жетоны на месте: ${formatNumber(state.tokens)}. С них удобно начать новую команду.</p>` : ''}
     <button type="button" class="main-button" data-close>Начать новый заход</button>`);
+}
+
+export function showAbout() {
+  show(`
+    <h2>${$('h1').textContent}</h2>
+    <p>Кликай по монете, открывай капсулы и собирай команду, которая кликает за тебя. Собрав команду посильнее, переплавь монету и начни заново с прибавкой.</p>
+    <p class="about-note">Прогресс хранится на этом устройстве, игра никуда его не отправляет. Если стереть данные браузера, он пропадёт, поэтому иногда сохраняй код в меню.</p>
+    <p class="about-note">Вопросы и ошибки: <a href="${SUPPORT.url}" target="_blank" rel="noopener">${SUPPORT.text}</a></p>
+    <p class="muted about-note">Шрифты Dela Gothic One и Golos Text, лицензия SIL OFL</p>
+    <button type="button" class="main-button" data-close autofocus>Закрыть</button>`);
 }
 
 export function showTabLost() {

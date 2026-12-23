@@ -66,6 +66,8 @@ button:disabled { cursor: default; }
 
 .score { padding-right: 62px; }
 .stage-buttons { position: absolute; top: 0; right: 0; display: grid; gap: 10px; }
+.stage-sound { position: absolute; z-index: 2; right: 28px; bottom: 24px; left: 28px; display: flex; justify-content: space-between; pointer-events: none; }
+.stage-sound button { pointer-events: auto; }
 .icon-button { position: relative; flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--blue-deep); color: #fff; }
 .icon-button[aria-pressed=false] .off, .icon-button[aria-pressed=true] .on { display: none; }
 
@@ -121,7 +123,7 @@ body:has(dialog[open]) :is(.visitor, .visitor img) { animation-play-state: pause
 .float-own.float-big { color: #fff; }
 @keyframes float { from { transform: translate(-50%, -50%); } 60% { opacity: 1; } to { transform: translate(-50%, -260%); opacity: 0; } }
 
-.hint { position: absolute; left: 50%; bottom: 10%; translate: -50% 0; width: 46%; text-align: center; color: #fff; font-weight: 600; text-wrap: balance; }
+.hint { position: absolute; left: 50%; top: 78%; translate: -50% 0; width: 62%; line-height: 1.3; text-align: center; color: #fff; font-weight: 600; text-wrap: balance; }
 
 /* ---------- Панель ---------- */
 .panel { position: relative; z-index: 1; display: flex; flex-direction: column; min-height: 0; margin: 16px 16px 16px 0; background: #fff; border-radius: 28px; overflow: hidden; }
@@ -198,7 +200,6 @@ body:has(dialog[open]) :is(.visitor, .visitor img) { animation-play-state: pause
 .buy.maxed { background: none; }
 @media (hover: hover) { .buy:not(:disabled):hover { background: #ffb700; } }
 
-.save-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 12px; margin-top: 18px; }
 .text-button { min-height: 44px; padding: 0 12px; font-size: 14px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
 
 /* ---------- Задания ---------- */
@@ -259,6 +260,50 @@ body:has(dialog[open]) :is(.visitor, .visitor img) { animation-play-state: pause
 #info .quiet-button.wide + .main-button { margin-top: 10px; }
 #info .looks ~ .main-button { margin-top: 12px; }
 #info .looks ~ .text-button { display: block; margin: 8px auto -10px; }
+
+/* ---------- Обучение ---------- */
+.guide { position: relative; display: grid; grid-template-columns: 60px 1fr; align-items: center; gap: 12px; margin: 12px 14px 0; padding: 12px; border-radius: 20px; background: var(--ink); color: #fff; animation: rise .3s ease-out; }
+.guide img { width: 60px; height: 60px; }
+.guide p { font-size: 15px; font-weight: 600; line-height: 1.35; text-wrap: pretty; }
+.guide-go { min-height: 44px; margin-top: 8px; padding: 0 16px; border-radius: 14px; background: var(--gold); color: var(--ink); font-weight: 700; }
+.guide:has(.guide-close:not([hidden])) p { padding-right: 32px; }
+.guide-close { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 44px; height: 44px; color: #b9c5e6; }
+.guide :focus-visible { outline-color: #fff; }
+.guided { animation: guided 1.1s ease-in-out infinite alternate; }
+@keyframes guided { from { box-shadow: 0 0 0 0 var(--gold); } to { box-shadow: 0 0 0 6px var(--gold); } }
+.tabs .guided, #upgrades-part.guided { animation: none; box-shadow: inset 0 0 0 3px var(--gold); }
+#upgrades-part.guided { box-shadow: none; }
+@media (max-width: 360px) {
+  .guide { grid-template-columns: 44px 1fr; }
+  .guide img { width: 44px; height: 44px; }
+}
+
+/* ---------- Загрузка и меню ---------- */
+.title-screen {
+  position: fixed; inset: 0; z-index: 5; display: grid; justify-items: center; align-content: safe center; gap: clamp(8px, 2.4dvh, 22px);
+  width: 100vw; height: 100dvh; max-width: none; max-height: none; overflow: hidden auto; isolation: isolate;
+  padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom)); background: var(--blue); color: #fff; text-align: center;
+}
+dialog.title-screen:not([open]) { display: none; }
+.title-screen::before {
+  content: ''; position: fixed; z-index: -1; left: 50%; top: 34%; width: 260vmax; height: 260vmax; translate: -50% -50%; pointer-events: none;
+  background: repeating-conic-gradient(var(--blue-ray) 0 10deg, transparent 10deg 20deg);
+}
+.title-screen :focus-visible { outline-color: #fff; }
+.title-hero { width: min(72vw, 42dvh, 400px); height: auto; aspect-ratio: 1; }
+.title-name { font: 400 clamp(36px, 11.5vw, 72px)/1.05 var(--display); margin-bottom: 8px; color: var(--gold); -webkit-text-stroke: 12px var(--ink); paint-order: stroke fill; }
+/* Высота одна и та же, чтобы при смене загрузки на меню хомяк не прыгал. */
+.title-actions { display: grid; align-content: start; gap: 10px; width: min(320px, 100%); min-height: 236px; }
+.title-actions .main-button { min-height: 60px; font: 400 20px/1 var(--display); }
+.title-actions #loading-failed .main-button { width: 100%; margin-top: 14px; font: 700 16px/1.2 'Golos Text', sans-serif; }
+.title-actions .ghost-button { background: var(--ink); }
+.title-actions .text-button { justify-self: center; color: #fff; font-weight: 600; }
+.title-actions p { font-weight: 600; }
+#loading-bar { height: 14px; border-radius: 7px; background: var(--ink); }
+#loading-bar::before { border-radius: 7px; background: var(--gold); }
+.title-sound { position: absolute; top: max(16px, env(safe-area-inset-top)); right: 16px; display: flex; gap: 8px; }
+.about-note { margin-top: 12px; }
+.about-note a { color: var(--blue-deep); font-weight: 700; }
 
 /* ---------- Окна ---------- */
 dialog { border: 0; padding: 0; color: var(--ink); }
@@ -381,7 +426,8 @@ dialog { border: 0; padding: 0; color: var(--ink); }
   .stage { height: min(66dvh, 118vw); min-height: 400px; padding: 14px 14px 10px; }
   .coins { font-size: 34px; }
   .stage-buttons { gap: 6px; }
-  .stage-buttons .icon-button { width: 44px; height: 44px; }
+  :is(.stage-buttons, .stage-sound) .icon-button { width: 44px; height: 44px; }
+  .stage-sound { right: 14px; bottom: 10px; left: 14px; }
   .rates { margin-top: 4px; font-size: 15px; }
   .panel { margin: 0; border-radius: 26px 26px 0 0; min-height: 50dvh; padding-bottom: env(safe-area-inset-bottom); }
   .tabs { gap: 0; padding-inline: 8px; }
@@ -404,6 +450,12 @@ dialog { border: 0; padding: 0; color: var(--ink); }
   .prize strong { font-size: 13px; line-height: 1.2; }
   .prize-rank { font-size: 20px; top: 7px; left: 8px; }
   .prize em { font-size: 11px; top: 6px; right: 5px; padding: 1px 5px; }
+}
+
+@media (max-width: 360px) {
+  .pull { grid-template-columns: 84px 1fr; }
+  .pull-button { padding: 6px 12px; }
+  .pull-button b { font-size: 16px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
