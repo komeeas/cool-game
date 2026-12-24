@@ -38,6 +38,8 @@ export function remelt(state, rng = Math.random) {
   for (const key of RUN_KEYS) state[key] = fresh[key];
   state.team = team;
   state.effects = {};
+  // Походы продолжаются, но оставшихся SS они больше не держат: с новой командой каждый на счету.
+  for (const trip of Object.values(state.trips)) trip.home = true;
   state.tokens += rebirthTokens(state);
   state.ingots += gained;
   state.remelts += 1;

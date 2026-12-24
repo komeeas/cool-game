@@ -23,7 +23,7 @@ test('обучение: сначала клики, потом капсула, п
 test('обучение: части открываются по одной и объясняются по очереди', () => {
   const state = createState();
   const seen = [];
-  for (let n = 1; n <= 30; n += 1) {
+  for (let n = 1; n <= 100; n += 1) {
     state.stats.capsules = n;
     const before = openParts(state).length;
     const step = guideStep(state);

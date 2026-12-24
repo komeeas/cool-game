@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { adsLeft, rewardAd } from '../src/ads.js';
 import { createCloud } from '../src/cloud.js';
-import { ACHIEVEMENTS, AD, CHARACTERS, GUIDE, LOOKS, ORDERS, UPGRADES } from '../src/config.js';
+import { ACHIEVEMENTS, AD, CHARACTERS, GUIDE, LOOKS, ORDERS, TRIPS, UPGRADES } from '../src/config.js';
 import { play } from '../src/events.js';
 import { collectOffline, createState, steadyIncome, teamIncome } from '../src/game.js';
 import { remelt } from '../src/prestige.js';
@@ -41,6 +41,10 @@ function fullState() {
   for (const u of UPGRADES) s.upgrades[u.id] = u.max;
   for (const a of ACHIEVEMENTS) s.achievements[a.id] = a.tiers.length;
   for (const key of Object.keys(s.stats)) s.stats[key] = 1.2345678901234567e25;
+  for (const t of TRIPS) {
+    s.trips[t.id] = { party: t.suited.slice(0, 3), endsAt: 1798000000000, home: false };
+    for (const f of t.finds) s.finds[f.id] = true;
+  }
   s.coins = 1.2345678901234567e25;
   s.orders = ORDERS.slice(0, 3).map((o) => ({ id: o.id, target: 1.2345678901234567e22, from: 1.2345678901234567e22 }));
   return s;

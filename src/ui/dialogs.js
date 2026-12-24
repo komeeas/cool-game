@@ -6,11 +6,14 @@ import {
   prestigeLuck,
 } from '../game.js';
 import { formatDuration, formatNumber, formatPercent, plural } from '../format.js';
+import { isAway } from '../trips.js';
 import { lookById, looksOf, lookStatus, wornLook } from '../looks.js';
 import { $, pinUrl } from './dom.js';
 
 const dialog = $('#info');
 const body = $('#info-body');
+
+export { show as showInfo };
 
 function show(html, dismissible = true) {
   body.innerHTML = html;
@@ -49,6 +52,7 @@ export function showCharacter(state, id, onLooks) {
     <div class="profile" data-rank="${c.rank}"><span class="card-rank">${c.rank}</span><img src="${pinUrl(id, wornLook(state, id))}" alt=""></div>
     <h2>${c.name}</h2>
     <p>${c.note}</p>
+    ${isAway(state, id) ? '<p class="away-note">Сейчас в походе: не кликает, способность не работает.</p>' : ''}
     ${abilityBlock(id, state)}
     <dl>
       ${special ? `<div><dt>Дней в игре</dt><dd>${state.days}</dd></div>` : `<div><dt>Уровень</dt><dd>${level}</dd></div>`}
@@ -101,7 +105,7 @@ export function showOffline(state, { seconds, amount }) {
 export function confirmReset(onConfirm) {
   show(`
     <h2>Начать заново?</h2>
-    <p>Пропадёт всё: монеты, персонажи, улучшения, жетоны, облики, достижения и слитки. Вернуть их не получится.</p>
+    <p>Пропадёт всё: монеты, персонажи, улучшения, жетоны, облики, достижения, слитки и находки. Вернуть их не получится.</p>
     <div class="row">
       <button type="button" class="main-button" data-close autofocus>Оставить</button>
       <button type="button" class="danger-button" id="confirm-reset" data-close>Стереть прогресс</button>

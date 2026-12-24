@@ -35,6 +35,10 @@ const STEPS = {
     text: 'Открылись облики. За жетоны можно переодеть персонажей, которых ты уже нашёл.',
     action: 'Показать облики', target: ['#tab-team', '#mode-looks'],
   },
+  trips: {
+    text: 'Открылись походы. Отправь отряд перед выходом из игры, и он принесёт жетоны и находки.',
+    action: 'Показать походы', target: ['#tab-team', '#mode-trips'],
+  },
   forge: {
     text: `Открылась плавка. Когда заработаешь ${formatNumber(PRESTIGE.unlock)}, монету можно переплавить и начать заново с постоянной прибавкой к доходу.`,
     action: 'Открыть плавку', target: ['#tab-forge'],
@@ -82,8 +86,8 @@ export function createGuide({ getState, onLearn }) {
     }
     // После «Начать заново» выбранная часть могла закрыться.
     if ($('[role=tab][aria-selected=true]').hidden) $('#tab-gacha').click();
-    for (const [part, first] of [['banner', '#mode-usual'], ['looks', '#mode-pins']]) {
-      if (!isOpen(state, part) && $(first).getAttribute('aria-pressed') === 'false') $(first).click();
+    for (const [part, own, first] of [['banner', '#mode-banner', '#mode-usual'], ['looks', '#mode-looks', '#mode-pins'], ['trips', '#mode-trips', '#mode-pins']]) {
+      if (!isOpen(state, part) && $(own).getAttribute('aria-pressed') === 'true') $(first).click();
     }
 
     const next = guideStep(state);

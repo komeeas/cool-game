@@ -1,9 +1,10 @@
 // Способности персонажей: что они меняют в правилах и как описаны. Числа — в config.js.
 import { ABILITIES, CHARACTERS, OFFLINE } from './config.js';
 import { formatPercent, plural } from './format.js';
+import { activeTeam, isAway } from './trips.js';
 
 const rankOf = Object.fromEntries(CHARACTERS.map((c) => [c.id, c.rank]));
-const has = (state, id) => state.team[id] > 0;
+const has = (state, id) => state.team[id] > 0 && !isAway(state, id);
 const A = ABILITIES;
 
 // ---------- Доход команды ----------
@@ -14,7 +15,7 @@ export const daysBonus = (state) => A.turtle.perDay * state.days;
 /** Во сколько раз сильнее бьёт персонаж id благодаря команде. */
 export function hitBoost(state, id) {
   let boost = 1;
-  if (has(state, 'sock')) boost *= 1 + A.sock.perMember * Object.keys(state.team).length;
+  if (has(state, 'sock')) boost *= 1 + A.sock.perMember * activeTeam(state).length;
   if (has(state, 'mushroom') && A.mushroom.ranks.includes(rankOf[id])) boost *= 1 + A.mushroom.boost;
   if (has(state, 'penguin') && A.penguin.ranks.includes(rankOf[id])) boost *= 1 + A.penguin.boost;
   if (has(state, 'owl') && state.night) boost *= 1 + A.owl.boost;

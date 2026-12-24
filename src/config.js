@@ -132,6 +132,7 @@ export const GUIDE = [
   { id: 'daily', stat: 'capsules', from: 8 },
   { id: 'banner', stat: 'capsules', from: 12 },
   { id: 'looks', stat: 'capsules', from: 20 },
+  { id: 'trips', stat: 'capsules', from: 100 },
   { id: 'forge', stat: 'earned', from: 1e6 },
 ];
 
@@ -152,6 +153,45 @@ export const LOOKS = [
   { id: 'octopus-dj', character: 'octopus', name: 'Диджей', price: 60 },
   { id: 'dragon-ice', character: 'dragon', name: 'Ледяной', price: 90 },
 ];
+
+/**
+ * Походы. tokens и chance (шанс находки) — от самого слабого отряда до полной силы, suited — чей это
+ * родной маршрут, extra — жетоны вместо находки, когда собраны все. Картинка: assets/finds/<id>.webp, 512×512.
+ */
+export const TRIPS = [
+  {
+    id: 'forest', name: 'Грибной лес', hours: 1, tokens: [1, 4], chance: [0.1, 0.4], extra: 1,
+    suited: ['mushroom', 'frog', 'owl', 'hedgehog', 'raccoon', 'fox', 'bear'],
+    finds: [
+      { id: 'acorn', name: 'Золотой жёлудь', note: 'Дуб отдал его сам. Сказал, что не жадный.' },
+      { id: 'fireflies', name: 'Банка светлячков', note: 'Светит, пока им весело. Им пока весело.' },
+      { id: 'pie', name: 'Черничный пирог', note: 'Стоял на пеньке. Один кусок съели по дороге, не признаются кто.' },
+    ],
+  },
+  {
+    id: 'sea', name: 'Тёплое море', hours: 4, tokens: [4, 12], chance: [0.25, 0.7], extra: 4,
+    suited: ['goose', 'penguin', 'otter', 'octopus', 'goldfish', 'whale', 'turtle'],
+    finds: [
+      { id: 'bottle', name: 'Письмо в бутылке', note: 'Внутри написано: «Верните бутылку».' },
+      { id: 'compass', name: 'Капитанский компас', note: 'Показывает не на север, а на ближайшую монету.' },
+      { id: 'helmet', name: 'Водолазный шлем', note: 'Осьминог уверяет, что это его дача.' },
+    ],
+  },
+  {
+    id: 'mine', name: 'Старая шахта', hours: 8, tokens: [8, 20], chance: [0.4, 1], extra: 8,
+    suited: ['sock', 'rock', 'hamster', 'cat', 'robot', 'dragon', 'phoenix'],
+    finds: [
+      { id: 'crystal', name: 'Поющий кристалл', note: 'Знает одну ноту, зато держит её хорошо.' },
+      { id: 'hardhat', name: 'Каска с фонарём', note: 'Велика всем, кроме Дракона. Ему мала.' },
+      { id: 'minecart', name: 'Вагонетка золота', note: 'Катили в горку всем отрядом. Кот считал сдачу.' },
+    ],
+  },
+];
+export const PARTY_SIZE = 3;
+/** Сила отряда: очки за ранг, на родном маршруте в suited раз больше. С full очков добыча наибольшая. */
+export const TRIP_POWER = { ranks: { F: 1, E: 2, D: 3, C: 4, B: 6, A: 8, S: 10, SS: 12, [SPECIAL_RANK]: 10 }, suited: 2, full: 36 };
+/** Каждая находка навсегда даёт столько к доходу. Прибавки складываются. */
+export const FIND_INCOME = 0.03;
 
 /** Клик игрока: 1 монета + доля от дохода команды в секунду. */
 export const CLICK_TEAM_SHARE = 0.1;
@@ -191,6 +231,7 @@ export const ACHIEVEMENTS = [
   { id: 'clicks', tiers: [[500, 1], [2e3, 2], [1e4, 4], [5e4, 8]] },
   { id: 'upgrades', tiers: [[10, 1], [30, 2], [80, 3], [200, 5]] },
   { id: 'events', tiers: [[5, 1], [25, 2], [100, 4], [300, 8]] },
+  { id: 'trips', tiers: [[1, 1], [5, 2], [20, 4], [60, 8]] },
   { id: 'remelts', tiers: [[1, 3], [3, 4], [5, 5], [10, 10]] },
 ];
 /** Каждая полученная ступень навсегда даёт столько к доходу. Прибавки складываются. */

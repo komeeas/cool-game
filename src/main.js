@@ -32,6 +32,8 @@ import { createPanel } from './ui/panel.js';
 import { createQuests } from './ui/quests.js';
 import { createReveal } from './ui/reveal.js';
 import { createStage } from './ui/stage.js';
+import { createTrips } from './ui/trips.js';
+import { arrive, claimTrip, recallTrip, startTrip } from './trips.js';
 
 const TICK_MS = 100;
 const SAVE_MS = 5000;
@@ -117,6 +119,20 @@ const forge = createForge({
     // Окно подтверждения закрывается этим же кликом, итог показываем после него.
     setTimeout(() => { if (active) showRemelted(state, gained); }, 900);
   }),
+});
+
+const tripDone = (result, play) => {
+  if (!result) return result;
+  play();
+  save();
+  renderAll();
+  return result;
+};
+const trips = createTrips({
+  getState: () => state,
+  onStart: (id, party) => tripDone(startTrip(state, id, party), sound.buy),
+  onClaim: (id) => tripDone(claimTrip(state, id), sound.reward),
+  onRecall: (id) => tripDone(recallTrip(state, id), sound.buy),
 });
 
 const reveal = createReveal();
@@ -236,6 +252,7 @@ function renderTick() {
   panel.renderAffordable(state);
   quests.render(state);
   ads.render(state);
+  trips.render(state);
   forge.render(state);
   reveal.renderAffordable(state);
   guide.render();
@@ -279,6 +296,10 @@ function tick() {
     if (!ads.isWatching()) events.tick(state, seconds); // за рекламой событие не поймать
   }
   lastTick = now;
+  if (arrive(state, now)) { // кто-то вернулся из похода к монете
+    save();
+    renderAll();
+  }
   if (visit(state)) save(); // наступила полночь
   renderTick();
 }

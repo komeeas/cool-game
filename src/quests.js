@@ -35,6 +35,7 @@ const ACHIEVEMENT_RULES = {
   clicks: { title: (n) => `Кликни по монете ${times(n)}`, value: (s) => s.stats.clicks },
   upgrades: { title: (n) => `Купи ${upgrades(n)}`, value: (s) => s.stats.upgrades },
   events: { title: (n) => `Поймай что-нибудь на лету ${times(n)}`, value: (s) => s.stats.events },
+  trips: { title: (n) => `Заверши ${n} ${plural(n, 'поход', 'похода', 'походов')}`, value: (s) => s.stats.trips },
   remelts: { title: (n) => `Переплавь монету ${times(n)}`, value: (s) => s.remelts },
 };
 
