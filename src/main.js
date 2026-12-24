@@ -33,6 +33,7 @@ import { createQuests } from './ui/quests.js';
 import { createReveal } from './ui/reveal.js';
 import { createStage } from './ui/stage.js';
 import { createTrips } from './ui/trips.js';
+import { improve, keep } from './forever.js';
 import { arrive, claimTrip, recallTrip, startTrip } from './trips.js';
 
 const TICK_MS = 100;
@@ -108,6 +109,7 @@ const quests = createQuests({
 });
 
 const forge = createForge({
+  onPick: openCharacter,
   onRemelt: () => confirmRemelt(state, remeltGain(state), () => {
     const gained = remelt(state);
     if (!gained) return;
@@ -133,6 +135,7 @@ const trips = createTrips({
   onStart: (id, party) => tripDone(startTrip(state, id, party), sound.buy),
   onClaim: (id) => tripDone(claimTrip(state, id), sound.reward),
   onRecall: (id) => tripDone(recallTrip(state, id), sound.buy),
+  onPick: openCharacter,
 });
 
 const reveal = createReveal();
@@ -208,7 +211,18 @@ function showCapsules(results, again) {
 }
 
 function openCharacter(id) {
-  showCharacter(state, id, isOpen(state, 'looks') ? () => openLooks(id) : null);
+  const apply = (done, play) => {
+    if (!done) return;
+    play();
+    save();
+    renderAll();
+    openCharacter(id); // в том же окне сразу видно новое
+  };
+  showCharacter(state, id, {
+    onLooks: isOpen(state, 'looks') ? () => openLooks(id) : null,
+    onKeep: isOpen(state, 'keep') ? () => apply(keep(state, id), sound.reward) : null,
+    onImprove: () => apply(improve(state, id), sound.reward),
+  });
 }
 
 /** look — какой облик показать сразу, по умолчанию надетый. */

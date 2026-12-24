@@ -3,16 +3,21 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { CHARACTERS, FIND_INCOME, PARTY_SIZE, PRESTIGE, SPECIAL_RANK, TRIP_POWER, TRIPS } from '../src/config.js';
 import { play } from '../src/events.js';
+import { KEEPABLE } from '../src/forever.js';
 import { characterIncome, collectOffline, createState, discountFactor, restoreState, teamIncome } from '../src/game.js';
 import { remelt } from '../src/prestige.js';
 import { achievementView } from '../src/quests.js';
 import { exportCode, readCode } from '../src/transfer.js';
 import {
-  activeTeam, arrive, canStart, claimTrip, FINDS, isAway, readyTrips, recallTrip, startTrip, tripReward, tripStatus,
+  activeTeam, arrive, canStart, claimTrip, FINDS, isAway, readyToGo, readyTrips, recallTrip, startTrip, tripReward, tripStatus,
 } from '../src/trips.js';
 
 const HOUR = 3600e3;
-const withTeam = (...ids) => Object.assign(createState(0), { team: Object.fromEntries(ids.map((id) => [id, 1])) });
+const mark = (ids, value) => Object.fromEntries(ids.map((id) => [id, value]));
+/** Команда, где все куплены навсегда. */
+const withTeam = (...ids) => Object.assign(createState(0), {
+  team: mark(ids, 1), kept: mark(ids.filter((id) => KEEPABLE.some((c) => c.id === id)), true),
+});
 const near = (a, b) => assert.ok(Math.abs(a - b) <= Math.max(1, b * 1e-6), `${a} ≈ ${b}`);
 
 test('походы: у каждого персонажа ровно один родной маршрут, у находок есть картинки', () => {
@@ -39,6 +44,15 @@ test('походы: ушедшие не кликают, их способнос�
   assert.equal(startTrip(s, 'mine', ['goose'], 0), false, 'маршрут занят');
 });
 
+test('походы: ходят только SS, Черепаха и купленные навсегда', () => {
+  const s = withTeam('whale', 'turtle', 'cat', 'goose');
+  delete s.kept.goose;
+  assert.deepEqual(readyToGo(s), ['whale', 'turtle', 'cat']);
+  assert.equal(canStart(s, 'sea', ['goose']), false);
+  assert.equal(startTrip(s, 'sea', ['whale', 'turtle', 'cat'], 0), true, 'у монеты остаётся Гусь');
+  assert.deepEqual(readyToGo(s), []);
+});
+
 test('походы: через срок отряд сам возвращается к монете, добыча ждёт', () => {
   const s = withTeam('cat', 'hamster');
   s.finds.acorn = true; // первая находка на маршруте попадается точно, вторая — как повезёт
@@ -52,16 +66,18 @@ test('походы: через срок отряд сам возвращаетс
   const got = claimTrip(s, 'forest', () => 0.99, HOUR);
   assert.equal(got.find, null);
   assert.equal(s.tokens, got.tokens);
+  assert.ok(got.fragments >= 1);
+  assert.equal(s.fragments, got.fragments);
   assert.equal(s.stats.trips, 1);
   assert.equal(achievementView(s, 'trips').done, true);
   assert.equal(claimTrip(s, 'forest', () => 0, HOUR), null, 'дважды не забрать');
 });
 
 test('походы: добыча растёт от ранга и родного маршрута, первая находка точно', () => {
-  for (const { id, tokens, chance, suited } of TRIPS) {
+  for (const { id, tokens, fragments, chance, suited } of TRIPS) {
     const s = createState(0);
     const strong = CHARACTERS.filter((c) => suited.includes(c.id)).slice(-PARTY_SIZE).map((c) => c.id);
-    assert.deepEqual(tripReward(s, id, strong), { tokens: tokens[1], chance: 1 });
+    assert.deepEqual(tripReward(s, id, strong), { tokens: tokens[1], fragments: fragments[1], chance: 1 });
     s.finds[TRIPS.find((t) => t.id === id).finds[0].id] = true;
     assert.equal(tripReward(s, id, strong).chance, chance[1]);
     assert.ok(tripReward(s, id, [strong[0]]).chance < chance[1]);
@@ -105,10 +121,11 @@ test('походы: офлайн ушедшие зарабатывают тол�
 
 test('походы: переплавка поход не прерывает и никого больше не держит', () => {
   const s = Object.assign(withTeam('whale', 'cat', 'hamster'), { earned: PRESTIGE.unlock });
+  delete s.kept.hamster;
   s.finds.acorn = true;
   startTrip(s, 'sea', ['whale', 'cat'], 0);
   remelt(s);
-  assert.deepEqual(activeTeam(s), ['whale']);
+  assert.deepEqual(activeTeam(s), ['whale', 'cat']);
   assert.equal(tripStatus(s, 'sea', HOUR), 'going');
   assert.equal(s.finds.acorn, true);
   assert.ok(claimTrip(s, 'sea', () => 0, 4 * HOUR).find);

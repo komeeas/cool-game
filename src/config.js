@@ -49,6 +49,7 @@ export const CHARACTERS = [
 
 /**
  * Числа способностей. Способность работает, пока персонаж в команде, и не зависит от уровня.
+ * Это начальные числа, фрагменты поднимают их по SKILL_UP.
  * Правила и описания — в src/abilities.js, описания подставляют эти же числа.
  */
 export const ABILITIES = {
@@ -74,6 +75,38 @@ export const ABILITIES = {
   phoenix: { tokens: 15 }, // жетонов после каждой переплавки
   turtle: { perDay: 0.1 }, // к своему доходу за каждый сыгранный день
 };
+
+/**
+ * Улучшение способностей за фрагменты, только у персонажей навсегда. SKILL_PRICES — цена каждой ступени,
+ * SKILL_UP — на сколько одна ступень меняет число способности.
+ */
+export const SKILL_PRICES = [5, 10, 20, 35, 50];
+export const SKILL_UP = {
+  sock: { perMember: 0.002 },
+  rock: { offline: 0.02 },
+  mushroom: { boost: 0.2 },
+  frog: { click: 0.1 },
+  hamster: { seconds: 1 },
+  owl: { boost: 0.05 },
+  hedgehog: { shorter: 0.04 },
+  cat: { discount: 0.02 },
+  goose: { chance: 0.02 },
+  penguin: { boost: 0.04 },
+  octopus: { power: 2 },
+  robot: { faster: 0.02 },
+  dragon: { ingots: 0.06 },
+  goldfish: { luck: 1 },
+  raccoon: { discount: 0.03 },
+  otter: { bonus: 0.01 },
+  fox: { fusion: 0.02 },
+  whale: { boost: 0.06 },
+  bear: { offline: 0.04 },
+  phoenix: { tokens: 3 },
+  turtle: { perDay: 0.02 },
+};
+
+/** Сколько слитков стоит оставить персонажа навсегда. SS и Черепаха остаются и так. */
+export const KEEP_PRICE = { F: 1, E: 2, D: 3, C: 5, B: 8, A: 15, S: 30 };
 
 /** Дубликат поднимает уровень. На этих уровнях доход дополнительно удваивается. */
 export const LEVEL_MILESTONES = [5, 10, 25, 50, 100, 200];
@@ -123,7 +156,8 @@ export const DAILY = {
 
 /**
  * Обучение: часть игры открывается, когда счётчик stat за всё время дошёл до from. Подсказки к
- * ним лежат в src/ui/guide.js.
+ * ним лежат в src/ui/guide.js. ingots — получено слитков, forever — персонажей навсегда. strict — открыть
+ * можно только так: ни прочитанная подсказка, ни старое сохранение не помогут.
  */
 export const GUIDE = [
   { id: 'team', stat: 'capsules', from: 1 },
@@ -132,8 +166,9 @@ export const GUIDE = [
   { id: 'daily', stat: 'capsules', from: 8 },
   { id: 'banner', stat: 'capsules', from: 12 },
   { id: 'looks', stat: 'capsules', from: 20 },
-  { id: 'trips', stat: 'capsules', from: 100 },
   { id: 'forge', stat: 'earned', from: 1e6 },
+  { id: 'keep', stat: 'ingots', from: 1, strict: true },
+  { id: 'trips', stat: 'forever', from: 3, strict: true },
 ];
 
 /** Куда писать игрокам, показывается в окне «Об игре». */
@@ -155,12 +190,12 @@ export const LOOKS = [
 ];
 
 /**
- * Походы. tokens и chance (шанс находки) — от самого слабого отряда до полной силы, suited — чей это
+ * Походы, только для персонажей навсегда. tokens, fragments и chance (шанс находки) — от самого слабого отряда до полной силы, suited — чей это
  * родной маршрут, extra — жетоны вместо находки, когда собраны все. Картинка: assets/finds/<id>.webp, 512×512.
  */
 export const TRIPS = [
   {
-    id: 'forest', name: 'Грибной лес', hours: 1, tokens: [1, 4], chance: [0.1, 0.4], extra: 1,
+    id: 'forest', name: 'Грибной лес', hours: 1, tokens: [1, 4], fragments: [2, 4], chance: [0.1, 0.4], extra: 1,
     suited: ['mushroom', 'frog', 'owl', 'hedgehog', 'raccoon', 'fox', 'bear'],
     finds: [
       { id: 'acorn', name: 'Золотой жёлудь', note: 'Дуб отдал его сам. Сказал, что не жадный.' },
@@ -169,7 +204,7 @@ export const TRIPS = [
     ],
   },
   {
-    id: 'sea', name: 'Тёплое море', hours: 4, tokens: [4, 12], chance: [0.25, 0.7], extra: 4,
+    id: 'sea', name: 'Тёплое море', hours: 4, tokens: [4, 12], fragments: [5, 12], chance: [0.25, 0.7], extra: 4,
     suited: ['goose', 'penguin', 'otter', 'octopus', 'goldfish', 'whale', 'turtle'],
     finds: [
       { id: 'bottle', name: 'Письмо в бутылке', note: 'Внутри написано: «Верните бутылку».' },
@@ -178,7 +213,7 @@ export const TRIPS = [
     ],
   },
   {
-    id: 'mine', name: 'Старая шахта', hours: 8, tokens: [8, 20], chance: [0.4, 1], extra: 8,
+    id: 'mine', name: 'Старая шахта', hours: 8, tokens: [8, 20], fragments: [10, 22], chance: [0.4, 1], extra: 8,
     suited: ['sock', 'rock', 'hamster', 'cat', 'robot', 'dragon', 'phoenix'],
     finds: [
       { id: 'crystal', name: 'Поющий кристалл', note: 'Знает одну ноту, зато держит её хорошо.' },

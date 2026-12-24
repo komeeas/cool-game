@@ -8,6 +8,7 @@ import {
   bigClickPower, bonusCapsule, capsulePriceFactor, critAverage, fusionBonus, hitBoost, intervalFactor, luckBonus,
   offlineRate, playerClickBoost, rollCrits, stashOf, upgradePriceFactor,
 } from './abilities.js';
+import { restoreForever } from './forever.js';
 import { activeTeam, arrive, findsMultiplier, restoreTrips } from './trips.js';
 
 export const SAVE_VERSION = 1;
@@ -36,7 +37,11 @@ export function createState(now = Date.now()) {
     orders: [], // поручения: { id, target, from }
     // Остаётся навсегда:
     tokens: 0, // жетоны, каждый открывает одну капсулу
-    ingots: 0,
+    ingots: 0, // получено за всё время, все дают прибавку к доходу
+    spent: 0, // из них потрачено на персонажей навсегда
+    kept: {}, // id персонажей, купленных навсегда
+    fragments: 0, // фрагменты из походов, ими улучшают способности
+    skills: {}, // id персонажа -> куплено ступеней способности
     remelts: 0,
     ssPity: 0, // капсул баннера подряд без SS, общий счёт для всех баннеров
     days: 0, // сыгранных дней
@@ -85,9 +90,10 @@ export function restoreState(raw, now = Date.now()) {
     state.looks[l.id] = true;
     if (raw.worn?.[l.character] === l.id) state.worn[l.character] = l.id;
   }
+  restoreForever(state, raw);
   restoreTrips(state, raw);
-  // Обучения раньше не было: кто уже играл, тому открыто всё и подсказки не нужны.
-  for (const { id } of GUIDE) if (!raw.guide || raw.guide[id] === true) state.guide[id] = true;
+  // Обучения раньше не было: кто уже играл, тому открыто всё, кроме strict, и подсказки не нужны.
+  for (const { id, strict } of GUIDE) if (raw.guide ? raw.guide[id] === true : !strict) state.guide[id] = true;
   for (const u of UPGRADES) state.upgrades[u.id] = Math.min(u.max, Math.floor(num(raw.upgrades?.[u.id])));
   if (raw.stats && typeof raw.stats === 'object') {
     state.earned = num(raw.earned) * (legacy ? PRESTIGE.unlock / LEGACY_ECONOMY.unlock : 1);
@@ -173,7 +179,7 @@ export const clickPower = (state, id) => (
 export const clickInterval = (state, id) => characterById[id].interval * intervalFactor(state);
 
 /** Средний доход от одних только кликов персонажа. */
-const hitIncome = (state, id) => (clickPower(state, id) * critAverage(id)) / clickInterval(state, id);
+const hitIncome = (state, id) => (clickPower(state, id) * critAverage(state, id)) / clickInterval(state, id);
 
 const teamHitIncome = (state) => activeTeam(state).reduce((sum, id) => sum + hitIncome(state, id), 0);
 
@@ -217,7 +223,7 @@ export function advance(state, timers, seconds, rng = Math.random) {
     const count = Math.floor(elapsed / interval + 1e-9);
     timers[id] = Math.max(0, elapsed - count * interval);
     if (count === 0) continue;
-    const { hits: weight, crit } = rollCrits(id, count, rng);
+    const { hits: weight, crit } = rollCrits(state, id, count, rng);
     const amount = weight * clickPower(state, id);
     earn(state, amount);
     hits.push({ id, count, amount, big: crit });

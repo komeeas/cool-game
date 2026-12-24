@@ -1,5 +1,6 @@
 // Походы: кто ушёл, что принесёт и когда вернётся. Время считается по часам, поэтому поход идёт и при закрытой игре.
 import { CHARACTERS, FIND_INCOME, PARTY_SIZE, TRIP_POWER, TRIPS } from './config.js';
+import { foreverTeam } from './forever.js';
 
 export const tripById = Object.fromEntries(TRIPS.map((t) => [t.id, t]));
 export const FINDS = TRIPS.flatMap((t) => t.finds);
@@ -14,6 +15,9 @@ export function isAway(state, id) {
 /** Кто сейчас кликает. */
 export const activeTeam = (state) => Object.keys(state.team).filter((id) => !isAway(state, id));
 
+/** Кого сейчас можно отправить: в походы ходят только персонажи навсегда. */
+export const readyToGo = (state) => foreverTeam(state).filter((id) => !isAway(state, id));
+
 /** Во сколько раз находки увеличивают доход. */
 export const findsMultiplier = (state) => 1 + FIND_INCOME * Object.keys(state.finds).length;
 
@@ -26,12 +30,14 @@ export const tripPower = (tripId, character) => (
 
 export const findsLeft = (state, tripId) => tripById[tripId].finds.filter((f) => !state.finds[f.id]);
 
-/** Что принесёт отряд: { tokens, chance }. Самая первая находка на маршруте попадается точно. */
+/** Что принесёт отряд: { tokens, fragments, chance }. Самая первая находка на маршруте попадается точно. */
 export function tripReward(state, tripId, party) {
-  const { tokens: [low, high], chance: [least, most], finds } = tripById[tripId];
+  const { tokens, fragments, chance: [least, most], finds } = tripById[tripId];
   const share = Math.min(1, party.reduce((sum, id) => sum + tripPower(tripId, id), 0) / TRIP_POWER.full);
+  const part = ([low, high]) => Math.round(low + (high - low) * share);
   return {
-    tokens: Math.round(low + (high - low) * share),
+    tokens: part(tokens),
+    fragments: part(fragments),
     chance: findsLeft(state, tripId).length === finds.length ? 1 : least + (most - least) * share,
   };
 }
@@ -47,9 +53,9 @@ export const secondsLeft = (state, tripId, now = Date.now()) => Math.max(0, (sta
 
 /** Можно ли отправить отряд. Кто-то один всегда остаётся у монеты. */
 export function canStart(state, tripId, party) {
-  const free = activeTeam(state);
+  const ready = readyToGo(state);
   return !state.trips[tripId] && party.length > 0 && party.length <= PARTY_SIZE && new Set(party).size === party.length
-    && party.every((id) => free.includes(id)) && free.length > party.length;
+    && party.every((id) => ready.includes(id)) && activeTeam(state).length > party.length;
 }
 
 export function startTrip(state, tripId, party, now = Date.now()) {
@@ -71,20 +77,21 @@ export function arrive(state, now = Date.now()) {
   return changed;
 }
 
-/** Забирает добычу. Возвращает { tokens, find, extra, party } или null. extra — жетоны, когда находить уже нечего. */
+/** Забирает добычу. Возвращает { tokens, fragments, find, extra, party } или null. extra — жетоны, когда находить уже нечего. */
 export function claimTrip(state, tripId, rng = Math.random, now = Date.now()) {
   if (tripStatus(state, tripId, now) !== 'done') return null;
   const { party } = state.trips[tripId];
-  const { tokens, chance } = tripReward(state, tripId, party);
+  const { tokens, fragments, chance } = tripReward(state, tripId, party);
   const left = findsLeft(state, tripId);
   const lucky = rng() < chance;
   const find = lucky && left.length ? left[Math.floor(rng() * left.length)] : null;
   const extra = lucky && !find ? tripById[tripId].extra : 0;
   if (find) state.finds[find.id] = true;
   state.tokens += tokens + extra;
+  state.fragments += fragments;
   state.stats.trips += 1;
   delete state.trips[tripId];
-  return { tokens, find, extra, party };
+  return { tokens, fragments, find, extra, party };
 }
 
 /** Возвращает отряд раньше срока, без добычи. */

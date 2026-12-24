@@ -55,7 +55,8 @@ button:disabled { cursor: default; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ---------- Раскладка ---------- */
-.game { display: grid; grid-template-columns: minmax(0, 1fr) minmax(400px, 480px); height: 100dvh; overflow: hidden; }
+/* clip, а не hidden: лучи шире окна, и автопрокрутка к элементу сдвигала бы весь экран. */
+.game { display: grid; grid-template-columns: minmax(0, 1fr) minmax(400px, 480px); height: 100dvh; overflow: hidden; overflow: clip; }
 
 .stage {
   position: relative; isolation: isolate; display: flex; flex-direction: column; min-height: 0; padding: 24px 28px;
@@ -130,7 +131,7 @@ body:has(dialog[open]) :is(.visitor, .visitor img) { animation-play-state: pause
 .hint { position: absolute; left: 50%; top: 78%; translate: -50% 0; width: 62%; line-height: 1.3; text-align: center; color: #fff; font-weight: 600; text-wrap: balance; }
 
 /* ---------- Панель ---------- */
-.panel { position: relative; z-index: 1; display: flex; flex-direction: column; min-height: 0; margin: 16px 16px 16px 0; background: #fff; border-radius: 28px; overflow: hidden; }
+.panel { position: relative; z-index: 1; display: flex; flex-direction: column; min-height: 0; margin: 16px 16px 16px 0; background: #fff; border-radius: 28px; overflow: hidden; overflow: clip; }
 .tabs { display: flex; gap: 4px; padding: 14px 14px 0; }
 .tabs button { position: relative; flex: 1 0 auto; min-height: 48px; padding: 0 8px; border-radius: 16px; font: 400 16px/1 var(--display); white-space: nowrap; color: var(--muted); }
 .tabs button[aria-selected=true] { background: var(--soft); color: var(--ink); }
@@ -143,7 +144,7 @@ body:has(dialog[open]) :is(.visitor, .visitor img) { animation-play-state: pause
 .modes button[aria-pressed=true] { background: var(--ink); color: #fff; }
 .modes b { padding: 4px 8px; border-radius: 8px; color: var(--ink); font: 400 14px/1 var(--display); }
 
-.banner { --a: #3a1a86; --b: #45229b; position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) 46%; align-items: center; gap: 4px 10px; padding: 18px; border-radius: 22px; background: var(--a); color: #fff; }
+.banner { --a: #3a1a86; --b: #45229b; position: relative; isolation: isolate; overflow: hidden; overflow: clip; display: grid; grid-template-columns: minmax(0, 1fr) 46%; align-items: center; gap: 4px 10px; padding: 18px; border-radius: 22px; background: var(--a); color: #fff; }
 .banner[data-banner=winter] { --a: #0b4f8f; --b: #115da5; }
 .banner[data-banner=fire] { --a: #96200f; --b: #a92b17; }
 .banner::before { content: ''; position: absolute; z-index: -1; left: 74%; top: 40%; width: 900px; height: 900px; translate: -50% -50%; background: repeating-conic-gradient(var(--b) 0 10deg, transparent 10deg 20deg); }
@@ -264,7 +265,7 @@ body:has(dialog[open]) :is(.visitor, .visitor img) { animation-play-state: pause
 
 /* ---------- Походы ---------- */
 #trips { display: grid; gap: 14px; }
-.trip { --a: #14663a; --b: #1a7344; position: relative; isolation: isolate; overflow: hidden; padding: 16px; border-radius: 22px; background: var(--a); color: #fff; }
+.trip { --a: #14663a; --b: #1a7344; position: relative; isolation: isolate; overflow: hidden; overflow: clip; padding: 16px; border-radius: 22px; background: var(--a); color: #fff; }
 .trip[data-trip=sea] { --a: #0b5594; --b: #1163a8; }
 .trip[data-trip=mine] { --a: #7a3a10; --b: #894516; }
 .trip::before { content: ''; position: absolute; z-index: -1; left: 78%; top: 36%; width: 900px; height: 900px; translate: -50% -50%; background: repeating-conic-gradient(var(--b) 0 10deg, transparent 10deg 20deg); }
@@ -292,6 +293,26 @@ body:has(dialog[open]) :is(.visitor, .visitor img) { animation-play-state: pause
   .trip-way { order: -1; flex-basis: 100%; }
 }
 
+.fragment { width: 1.5em; height: 1.5em; vertical-align: -.4em; }
+.skills-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+#view-team .skills-head { margin-top: 26px; }
+#fragments { display: inline-flex; align-items: center; gap: 6px; font: 700 16px/1.2 'Golos Text', sans-serif; }
+.pips { display: inline-flex; gap: 4px; }
+.pips i { width: 12px; height: 12px; border-radius: 4px; background: rgb(10 20 48 / .22); }
+.pips i.on { background: var(--ink); }
+.card .pips { margin-top: 5px; }
+.ability .skill { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; margin-top: 8px; font-weight: 700; }
+.ability .pips i { background: rgb(255 255 255 / .25); }
+.ability .pips i.on { background: #4fe0cf; }
+.deal { margin-top: 14px; }
+#info :is(#keep, #improve) { width: 100%; margin-top: 12px; }
+#info :is(#keep, #improve) + .muted { margin-top: 6px; }
+.main-button.with-icon { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.main-button:disabled .fragment { filter: grayscale(1); opacity: .5; }
+#keep-part { margin-top: 26px; }
+#keep-part .team-hint b { white-space: normal; }
+.card em[data-status=poor] { background: none; color: var(--ink); }
+
 .crew { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin-top: 14px; }
 .crew button { position: relative; display: grid; justify-items: center; align-content: start; gap: 2px; width: 100%; height: 100%; padding: 8px 4px; border-radius: 14px; background: var(--rank, var(--soft)); font-size: 13px; font-weight: 700; line-height: 1.2; }
 .crew button[aria-pressed=true] { box-shadow: inset 0 0 0 4px var(--ink); }
@@ -306,6 +327,7 @@ body:has(dialog[open]) :is(.visitor, .visitor img) { animation-play-state: pause
 .find-big { display: grid; place-items: center; margin-bottom: 14px; padding: 12px; border-radius: 20px; background: var(--soft); }
 .find-big img { width: 190px; aspect-ratio: 1; }
 .find-name { margin-bottom: 6px; font: 400 20px/1.2 var(--display); }
+.trip-loot .fragment { display: inline-block; margin: 0 6px 0 0; }
 .trip-loot { margin-top: 12px; font: 400 26px/1.2 var(--display); }
 .away-note { margin-top: 8px; font-weight: 700; }
 

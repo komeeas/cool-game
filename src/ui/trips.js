@@ -1,21 +1,26 @@
 // Раздел «Походы» на вкладке «Команда»: маршруты, сбор отряда и добыча.
-import { CHARACTERS, FIND_INCOME, PARTY_SIZE, TRIPS } from '../config.js';
+import { CHARACTERS, FIND_INCOME, PARTY_SIZE, SKILL_PRICES, TRIPS } from '../config.js';
+import { abilityText } from '../abilities.js';
 import { formatClock, formatDuration, formatNumber, formatPercent, plural } from '../format.js';
 import { characterById, steadyIncome } from '../game.js';
+import { canImprove, foreverTeam, skillLevel } from '../forever.js';
 import { isOpen } from '../guide.js';
 import { wornLook } from '../looks.js';
 import {
-  activeTeam, canStart, FINDS, findsLeft, isSuited, readyTrips, secondsLeft, tripById, tripPower, tripReward, tripStatus,
+  activeTeam, canStart, FINDS, findsLeft, isSuited, readyToGo, readyTrips, secondsLeft, tripById, tripPower, tripReward, tripStatus,
 } from '../trips.js';
-import { showInfo } from './dialogs.js';
-import { $, findUrl, pinUrl, setText } from './dom.js';
+import { fragmentWord, showInfo } from './dialogs.js';
+import { $, findUrl, FRAGMENT, pinUrl, setText } from './dom.js';
 
 const tokenWord = (n) => `${n} ${plural(n, 'жетон', 'жетона', 'жетонов')}`;
 const hourWord = (n) => `${n} ${plural(n, 'час', 'часа', 'часов')}`;
 const timeLeft = (seconds) => (seconds < 60 ? formatClock(seconds) : formatDuration(seconds));
 
-/** onStart(id, party), onClaim(id) -> добыча, onRecall(id) меняют состояние и возвращают, получилось ли. */
-export function createTrips({ getState, onStart, onClaim, onRecall }) {
+/**
+ * onStart(id, party), onClaim(id) -> добыча, onRecall(id) меняют состояние и возвращают, получилось ли.
+ * onPick(id) открывает карточку персонажа.
+ */
+export function createTrips({ getState, onStart, onClaim, onRecall, onPick }) {
   const list = $('#trips');
   const badges = [$('#team-badge'), $('#trips-badge')];
 
@@ -44,8 +49,9 @@ export function createTrips({ getState, onStart, onClaim, onRecall }) {
   function gather(id) {
     const state = getState();
     const trip = tripById[id];
-    const free = activeTeam(state);
-    const order = CHARACTERS.filter((c) => free.includes(c.id))
+    const ready = readyToGo(state);
+    const working = activeTeam(state).length;
+    const order = CHARACTERS.filter((c) => ready.includes(c.id))
       .sort((a, b) => tripPower(id, b.id) - tripPower(id, a.id));
     let party = [];
     const income = steadyIncome(state);
@@ -65,7 +71,7 @@ export function createTrips({ getState, onStart, onClaim, onRecall }) {
     const buttons = [...document.querySelectorAll('[data-member]')];
     function update() {
       const full = party.length === PARTY_SIZE;
-      const last = free.length - party.length <= 1; // последний остаётся у монеты
+      const last = working - party.length <= 1; // последний остаётся у монеты
       for (const b of buttons) {
         const picked = party.includes(b.dataset.member);
         b.setAttribute('aria-pressed', String(picked));
@@ -73,12 +79,13 @@ export function createTrips({ getState, onStart, onClaim, onRecall }) {
       }
       go.disabled = !canStart(state, id, party);
       if (!party.length) {
-        setText($('#crew-text'), free.length > 1 ? 'В походе персонажи не кликают, а их способности не работают.' : 'Кто-то один должен остаться у монеты. Найди ещё персонажей.');
+        setText($('#crew-text'), !ready.length ? 'Все, кто с тобой навсегда, уже в пути.'
+          : working > 1 ? 'В походе персонажи не кликают, а их способности не работают.' : 'Кто-то один должен остаться у монеты. Открой ещё капсул.');
         return;
       }
-      const { tokens, chance } = tripReward(state, id, party);
+      const { tokens, fragments, chance } = tripReward(state, id, party);
       const away = steadyIncome({ ...state, trips: { ...state.trips, [id]: { party, endsAt: Infinity, home: false } } });
-      $('#crew-text').innerHTML = `<b>${tokenWord(tokens)}</b>, ${findsLeft(state, id).length ? 'находка' : `ещё ${tokenWord(trip.extra)}`} с шансом <b>${formatPercent(chance)}</b><br>Доход на это время: ${formatNumber(income)} → ${formatNumber(away)}/&NoBreak;с`;
+      $('#crew-text').innerHTML = `<b>${tokenWord(tokens)}</b> и <b>${fragmentWord(fragments)}</b>, ${findsLeft(state, id).length ? 'находка' : `ещё ${tokenWord(trip.extra)}`} с шансом <b>${formatPercent(chance)}</b><br>Доход пока их нет: ${formatNumber(income)} → ${formatNumber(away)}/&NoBreak;с`;
     }
     for (const b of buttons) {
       b.addEventListener('click', () => {
@@ -101,6 +108,7 @@ export function createTrips({ getState, onStart, onClaim, onRecall }) {
       ${got.find ? `<div class="find-big"><img src="${findUrl(got.find.id)}" alt=""></div><h3 class="find-name">${got.find.name}</h3><p>${got.find.note}</p>
         <p><b>+${formatPercent(FIND_INCOME)} к доходу навсегда</b></p>` : ''}
       <p class="trip-loot">+${tokenWord(got.tokens + got.extra)}</p>
+      <p class="trip-loot">${FRAGMENT}+${fragmentWord(got.fragments)}</p>
       ${got.find || got.extra ? '' : `<p>${findsLeft(state, id).length ? 'Находка в этот раз не попалась.' : 'Все находки на этом маршруте уже у тебя.'}</p>`}
       <button type="button" class="main-button" data-close autofocus>Забрать</button>
       ${again ? '<button type="button" class="quiet-button wide" id="trip-again">Отправить их снова</button>' : ''}`);
@@ -137,6 +145,24 @@ export function createTrips({ getState, onStart, onClaim, onRecall }) {
     return { gather, claim, recall }[button.dataset.act](button.closest('[data-trip]').dataset.trip);
   });
 
+  $('#skills').addEventListener('click', (e) => {
+    const card = e.target.closest('button[data-id]');
+    if (card) onPick(card.dataset.id);
+  });
+
+  function renderSkills(state) {
+    $('#fragments').innerHTML = `${FRAGMENT}${fragmentWord(state.fragments)}`;
+    const mine = foreverTeam(state);
+    $('#skills').innerHTML = [...CHARACTERS].reverse().filter((c) => mine.includes(c.id)).map((c) => {
+      const level = skillLevel(state, c.id);
+      const text = level === SKILL_PRICES.length ? 'Максимум' : canImprove(state, c.id) ? 'Улучшить' : '';
+      return `<li><button type="button" class="card" data-rank="${c.rank}" data-id="${c.id}"><span class="card-rank">${c.rank}</span>
+        <img src="${pinUrl(c.id, wornLook(state, c.id))}" alt=""><strong>${c.name}</strong><span>${abilityText(c.id, state).name}</span>
+        <span class="pips" role="img" aria-label="Улучшена ${level} из ${SKILL_PRICES.length}">${SKILL_PRICES.map((_, i) => `<i ${i < level ? 'class="on"' : ''}></i>`).join('')}</span>
+        ${text ? `<em>${text}</em>` : ''}</button></li>`;
+    }).join('');
+  }
+
   let drawn = '';
   return {
     /** Вызывается на каждом тике. Карточки перерисовываются, только если что-то изменилось. */
@@ -147,10 +173,11 @@ export function createTrips({ getState, onStart, onClaim, onRecall }) {
         setText(badge, String(ready));
       }
       if ($('#view-team').hidden || $('#team-trips').hidden) return;
-      const key = JSON.stringify([state.trips, state.finds, state.worn, TRIPS.map((t) => tripStatus(state, t.id))]);
+      const key = JSON.stringify([state.trips, state.finds, state.worn, state.fragments, state.skills, foreverTeam(state), TRIPS.map((t) => tripStatus(state, t.id))]);
       if (key !== drawn) {
         drawn = key;
         list.innerHTML = TRIPS.map((t) => card(state, t)).join('');
+        renderSkills(state);
         const found = Object.keys(state.finds).length;
         setText($('#finds-count'), `Находок ${found} из ${FINDS.length}${found ? `: +${formatPercent(found * FIND_INCOME)} к доходу` : ''}`);
       }
