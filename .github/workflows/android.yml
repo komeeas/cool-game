@@ -50,22 +50,65 @@ jobs:
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
             echo "KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
           fi
-      - name: Сборка APK и AAB
+      - name: Тестовая APK (debug)
+        id: debug
+        continue-on-error: true
+        working-directory: android
+        run: |
+          set +e
+          ./gradlew assembleDebug > "$RUNNER_TEMP/debug.log" 2>&1
+          code=$?
+          tail -n 60 "$RUNNER_TEMP/debug.log"
+          exit $code
+      - name: Релиз: APK и AAB
+        id: release
+        continue-on-error: true
         working-directory: android
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew assembleDebug assembleRelease bundleRelease --stacktrace
+        run: |
+          set +e
+          ./gradlew assembleRelease bundleRelease > "$RUNNER_TEMP/release.log" 2>&1
+          code=$?
+          tail -n 60 "$RUNNER_TEMP/release.log"
+          exit $code
+      # Короткие строки ошибки — аннотациями в интерфейс GitHub, полный лог — артефактом ниже.
+      - name: Что упало
+        if: always() && (steps.debug.outcome == 'failure' || steps.release.outcome == 'failure')
+        run: |
+          for log in "$RUNNER_TEMP/debug.log" "$RUNNER_TEMP/release.log"; do
+            [ -f "$log" ] || continue
+            grep -E "error:|FAILED|Exception|What went wrong|Caused by:" "$log" | head -40 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+          done
+          true
       - uses: actions/upload-artifact@v4
+        if: steps.debug.outcome == 'success'
         with:
           name: kapsulmon-debug-apk
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
+        if: steps.release.outcome == 'success'
         with:
           name: kapsulmon-release
           path: |
             android/app/build/outputs/bundle/release/*.aab
             android/app/build/outputs/apk/release/*.apk
           if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always() && (steps.debug.outcome == 'failure' || steps.release.outcome == 'failure')
+        with:
+          name: build-log
+          path: |
+            ${{ runner.temp }}/debug.log
+            ${{ runner.temp }}/release.log
+          if-no-files-found: ignore
+      - name: Итог сборки
+        if: always() && (steps.debug.outcome == 'failure' || steps.release.outcome == 'failure')
+        run: |
+          echo "::error::Сборка упала: debug=${{ steps.debug.outcome }}, release=${{ steps.release.outcome }}. Полный лог — в артефакте build-log этого запуска."
+          exit 1
