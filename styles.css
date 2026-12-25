@@ -133,30 +133,16 @@ body:has(dialog[open]) :is(.visitor, .visitor img) { animation-play-state: pause
 .hint { position: absolute; left: 50%; top: 78%; translate: -50% 0; width: 62%; line-height: 1.3; text-align: center; color: #fff; font-weight: 600; text-wrap: balance; }
 
 /* ---------- Панель ---------- */
-/* Страж монеты и комбо кликов */
-.boss { display: flex; gap: 14px; align-items: center; margin: 6px 16px 0; padding: 10px 16px 10px 10px; background: #fff; border-radius: 20px; }
-.boss[hidden] { display: none; }
 /* Комбо держит высоту и в покое (visibility, не display): арена не сжимается,
    когда серия появляется, и монетка не «отъезжает» в момент быстрой игры. */
 .combo[hidden] { display: flex !important; visibility: hidden; }
-.boss img { width: 72px; height: 72px; object-fit: contain; flex: none; }
-.boss-main { flex: 1; min-width: 0; }
-.boss-title { font: 400 17px/1.15 var(--display); color: var(--ink); }
-.boss-hp { height: 12px; margin: 7px 0 6px; background: var(--soft); border-radius: 99px; overflow: hidden; }
-.boss-hp i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ff5d5d, #ffb03a); border-radius: 99px; transition: width .25s linear; }
-.boss-meta { display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--muted); font-size: 14px; }
-.boss-last { min-height: 1.2em; margin-top: 2px; color: #b57800; font-size: 14px; }
-@keyframes bossDown { 0% { transform: scale(1); } 35% { transform: scale(1.035) rotate(-.6deg); } 100% { transform: none; } }
-.boss.boss-down { animation: bossDown .6s ease-out; }
-.boss.boss-down img { animation: bossDown .6s ease-out; }
 .combo { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 28px; justify-content: flex-end; margin-top: 6px; color: #fff; font: 400 15px/1 var(--display); text-shadow: 0 1px 3px rgb(20 40 120 / .55); }
 .combo-track { width: 150px; height: 6px; background: rgb(255 255 255 / .35); border-radius: 99px; overflow: hidden; }
 .combo-track i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ffe58a, #ffb03a); border-radius: 99px; }
-@media (prefers-reduced-motion: reduce) { .boss.boss-down, .boss.boss-down img { animation: none; } }
 
 .panel { position: relative; z-index: 1; display: flex; flex-direction: column; min-height: 0; margin: 16px 16px 16px 0; background: #fff; border-radius: 28px; overflow: hidden; overflow: clip; }
-.tabs { display: flex; gap: 4px; padding: 14px 14px 0; }
-.tabs button { position: relative; flex: 1 0 auto; min-height: 48px; padding: 0 8px; border-radius: 16px; font: 400 16px/1 var(--display); white-space: nowrap; color: var(--muted); }
+.tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 14px 14px 0; }
+.tabs button { position: relative; min-height: 46px; padding: 0 6px; border-radius: 16px; font: 400 16px/1 var(--display); white-space: nowrap; color: var(--muted); }
 .tabs button[aria-selected=true] { background: var(--soft); color: var(--ink); }
 .view { flex: 1; min-height: 0; overflow-y: auto; padding: 20px 22px 24px; scrollbar-width: thin; scrollbar-color: #b8c7ea transparent; }
 .view > h2:first-child { margin-top: 0; }
@@ -354,6 +340,97 @@ body:has(dialog[open]) :is(.visitor, .visitor img) { animation-play-state: pause
 .trip-loot { margin-top: 12px; font: 400 26px/1.2 var(--display); }
 .away-note { margin-top: 8px; font-weight: 700; }
 
+/* ---------- Активности: плашки, боевой отряд, боссы ---------- */
+.act-list { display: grid; gap: 10px; }
+.act-card { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 76px; padding: 12px 40px 12px 14px; border-radius: 20px; background: var(--soft); text-align: left; }
+.act-card:active { transform: scale(.99); }
+.act-text { display: grid; gap: 2px; min-width: 0; }
+.act-text b { font: 400 18px/1.15 var(--display); }
+.act-text span { font-size: 14px; font-weight: 600; color: var(--muted); }
+.act-go { position: absolute; right: 16px; top: 50%; width: 11px; height: 11px; border-right: 3px solid var(--muted); border-top: 3px solid var(--muted); rotate: 45deg; translate: 0 -50%; }
+.act-faces { display: flex; flex: none; }
+.act-faces li { width: 34px; height: 34px; padding: 3px; border-radius: 50%; background: #fff; }
+.act-faces li + li { margin-left: -10px; }
+.act-faces img { width: 100%; aspect-ratio: 1; }
+.act-bosses { display: flex; flex: none; width: 104px; height: 42px; align-items: center; }
+.act-bosses img { width: 44px; height: 44px; object-fit: contain; }
+.act-bosses img + img { margin-left: -14px; }
+.act-bosses img.resting { filter: grayscale(1) opacity(.45); }
+.act-trip-icon { flex: none; width: 42px; height: 42px; padding: 4px; border-radius: 50%; background: #fff; }
+.act-trip-icon img { width: 100%; aspect-ratio: 1; }
+.act-back { position: relative; display: inline-flex; align-items: center; min-height: 40px; margin: -4px 0 6px; padding-left: 20px; font-size: 15px; font-weight: 700; color: var(--muted); }
+.act-back::before { content: ''; position: absolute; left: 4px; width: 10px; height: 10px; border-left: 3px solid currentColor; border-bottom: 3px solid currentColor; rotate: 45deg; }
+.squad-sum { margin: -4px 0 10px; font-size: 15px; font-weight: 600; }
+.sigil-count { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font: 400 26px/1.2 var(--display); }
+.sigil-count img { width: 32px; height: 32px; }
+.squad-sum b { font-weight: 700; }
+#squad-auto { width: 100%; margin-bottom: 14px; }
+#squad-list .card[aria-pressed=true] { box-shadow: inset 0 0 0 4px var(--ink); }
+#squad-list .card[aria-pressed=true] em { background: var(--gold); color: var(--ink); }
+#squad-list .card[aria-pressed=false] em { background: var(--soft); color: var(--muted); }
+
+.squad-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 12px; margin-bottom: 14px; padding: 12px 14px; border-radius: 20px; background: #fff; box-shadow: inset 0 0 0 2px var(--soft); }
+.squad-card .party li { box-shadow: 0 0 0 3px #fff; width: 32px; height: 32px; padding: 3px; }
+.squad-card .party li + li { margin-left: -9px; }
+.squad-card-text { grid-area: 1 / 1; min-width: 0; }
+.squad-card-text b { font: 400 16px/1.2 var(--display); }
+.squad-card-text p { font-size: 14px; color: var(--muted); }
+.squad-card .party { grid-area: 1 / 2; align-self: center; }
+.squad-card .buy { grid-area: 2 / 1 / 3 / -1; min-width: 0; min-height: 44px; padding: 0 14px; }
+.pin-mini img { width: 46px; aspect-ratio: 1; }
+
+#bosses { display: grid; gap: 12px; }
+.boss-card { display: grid; grid-template-columns: 88px minmax(0, 1fr); align-items: center; gap: 8px 14px; padding: 14px; border-radius: 22px; background: var(--soft); }
+.boss-art { grid-row: span 2; width: 88px; height: 88px; object-fit: contain; }
+.boss-diff { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.boss-card h3 { font: 400 20px/1.15 var(--display); }
+.boss-note { margin-top: 2px; font-size: 14px; color: var(--muted); text-wrap: pretty; }
+.boss-stats { margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.boss-loot { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 14px; font-weight: 700; }
+.boss-loot img { width: 20px; height: 20px; }
+.boss-rest { margin-top: 3px; font-size: 13px; color: #b57800; }
+.boss-rest:empty { display: none; }
+.boss-go { grid-column: 1 / -1; min-height: 48px; }
+.boss-card .boss-go:disabled { background: #fff; color: var(--muted); }
+.boss-card[data-ready=false] .boss-art { filter: grayscale(.6) opacity(.8); }
+
+/* ---------- Арена боя с боссом ---------- */
+dialog.fight { width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 16px 18px 20px; border-radius: 28px; background: #fff; overflow: auto; overscroll-behavior: contain; }
+.fight::backdrop { background: rgb(10 20 48 / .72); }
+.fight[open] { animation: rise .22s ease-out; }
+.fight-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.fight-title { font: 400 20px/1.15 var(--display); }
+.fight-quit { min-height: 40px; padding: 0 12px; border-radius: 12px; background: var(--soft); font-size: 15px; font-weight: 700; }
+.fight-arena { position: relative; display: grid; place-items: center; min-height: 220px; margin: 4px 0 8px; }
+.fight-target { position: relative; display: grid; place-items: center; width: 100%; padding: 6px; }
+.fight-target:disabled { opacity: 1; }
+.fight-target img { width: min(56vw, 224px); aspect-ratio: 1; object-fit: contain; }
+.fight-ring { position: absolute; top: 50%; left: 50%; width: 190px; height: 190px; margin: -95px 0 0 -95px; border-radius: 50%; border: 6px solid var(--gold); opacity: 0; pointer-events: none; }
+.fight-floats { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.fight-float { position: absolute; top: 42%; font: 400 22px/1 var(--display); color: #d42a1d; text-shadow: 0 2px 0 rgb(255 255 255 / .85); animation: fightFloat .8s ease-out forwards; }
+.fight-float-big { color: var(--ink); font-size: 27px; }
+@keyframes fightFloat { from { transform: translate(-50%, 0); opacity: 1; } to { transform: translate(-50%, -90px); opacity: 0; } }
+.fight-bar { height: 16px; border-radius: 99px; background: var(--soft); overflow: hidden; }
+.fight-bar i { display: block; height: 100%; width: 100%; border-radius: 99px; background: linear-gradient(90deg, #ff5d5d, #ffb03a); transition: width .18s linear; }
+.fight-bar.low i { background: linear-gradient(90deg, #d42a1d, #ff7a3a); }
+.fight-meta { display: flex; justify-content: space-between; gap: 10px; margin-top: 4px; font-size: 14px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.fight-squad { display: flex; gap: 6px; margin-top: 12px; }
+.fight-squad li { flex: 1; display: grid; justify-items: center; gap: 2px; font-size: 11px; line-height: 1.15; text-align: center; color: var(--muted); }
+.fight-squad img { width: 100%; max-width: 46px; aspect-ratio: 1; }
+.fight-hint { margin-top: 10px; font-size: 14px; text-align: center; color: var(--muted); }
+.fight.done .fight-arena { flex: 0 0 auto; min-height: 0; margin-bottom: 0; }
+.fight.done .fight-target { padding: 0; }
+.fight.done .fight-target img { width: min(34vw, 132px); }
+.fight.done .fight-hint { display: none; }
+.fight.done .fight-squad { margin-top: 8px; }
+.fight-result { margin-top: 4px; text-align: center; }
+.fight-result h2 { margin-bottom: 6px; font: 400 24px/1.2 var(--display); }
+.fight-result p { font-size: 15px; }
+.fight-loot { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 8px; font: 400 22px/1.2 var(--display); }
+.fight-loot img { width: 26px; height: 26px; }
+.fight-crown { margin-top: 8px; font-weight: 700; color: #b57800; }
+.fight-result .main-button { width: 100%; margin-top: 16px; }
+
 .looks { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin: 6px 0 12px; }
 .looks button { display: grid; justify-items: center; gap: 4px; padding: 10px 8px; border-radius: 16px; background: var(--soft); font-size: 15px; }
 .looks button[aria-pressed=true] { box-shadow: inset 0 0 0 3px var(--ink); }
@@ -530,13 +607,11 @@ dialog { border: 0; padding: 0; color: var(--ink); }
   .stage-buttons { gap: 6px; }
   :is(.stage-buttons, .stage-sound) .icon-button { width: 44px; height: 44px; }
   .stage-sound { right: 14px; bottom: 10px; left: 14px; }
-  /* Стражу на телефоне — тонкая плашка: монетка важнее места под карточкой. */
-  .boss { gap: 8px; margin: 6px 12px 0; padding: 6px 10px; border-radius: 16px; }
-  .boss img { width: 44px; height: 44px; }
-  .boss-title { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .boss-hp { height: 8px; margin: 4px 0 3px; }
-  .boss-meta { font-size: 12px; line-height: 1.3; gap: 1px 8px; }
-  .boss-last { font-size: 12px; line-height: 1.3; min-height: 1.3em; margin-top: 1px; }
+  /* Арена боя занимает весь экран: бить по боссу удобнее пальцем. */
+  dialog.fight { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; border-radius: 0; padding: calc(14px + var(--top)) 16px calc(18px + var(--bottom)); display: flex; flex-direction: column; }
+  dialog.fight:not([open]) { display: none; }
+  .fight-arena { flex: 1; min-height: 160px; }
+  .fight-target img { width: min(62vw, 260px); }
   .rates { margin-top: 4px; font-size: 15px; }
   .panel { margin: 0; border-radius: 26px 26px 0 0; min-height: 50dvh; padding-bottom: var(--bottom); }
   .tabs { gap: 0; padding-inline: 8px; }

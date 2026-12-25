@@ -34,6 +34,8 @@ export function remelt(state, rng = Math.random) {
   const fresh = createState();
   for (const key of RUN_KEYS) state[key] = fresh[key];
   state.team = team;
+  // Бой идёт только с теми, кто остался в команде: отряд мог потерять участников.
+  state.squad = state.squad.filter((id) => state.team[id] > 0);
   state.effects = {};
   // Походы продолжаются, но отряд они больше не держат: с новой командой каждый на счету.
   for (const trip of Object.values(state.trips)) trip.home = true;

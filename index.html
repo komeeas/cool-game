@@ -76,20 +76,13 @@
         <span id="combo-text"></span>
         <span class="combo-track"><i id="combo-fill"></i></span>
       </div>
-      <section class="boss" id="boss" data-open="boss" aria-label="Страж монеты">
-        <img id="boss-img" src="assets/bosses/king.webp" alt="" width="152" height="152">
-        <div class="boss-main">
-          <p class="boss-title" id="boss-name">Страж</p>
-          <div class="boss-hp" role="progressbar" aria-label="Здоровье стража" aria-valuemin="0" aria-valuemax="100"><i id="boss-fill"></i></div>
-          <p class="boss-meta"><span id="boss-hp"></span><span id="boss-reward"></span><span id="boss-crowns"></span></p>
-          <p class="boss-last" id="boss-last" role="status"></p>
-        </div>
-      </section>
     </section>
 
     <section class="panel" aria-label="Гача и коллекция">
       <div class="tabs" role="tablist">
         <button type="button" role="tab" id="tab-gacha" aria-controls="view-gacha" aria-selected="true">Гача</button>
+        <button type="button" role="tab" id="tab-coins" aria-controls="view-coins" aria-selected="false" tabindex="-1">Монеты</button>
+        <button type="button" role="tab" id="tab-sigils" aria-controls="view-sigils" aria-selected="false" tabindex="-1">Печати</button>
         <button type="button" role="tab" id="tab-quests" data-open="quests" aria-controls="view-quests" aria-selected="false" tabindex="-1">Задания<span class="badge" id="quest-badge" hidden></span></button>
         <button type="button" role="tab" id="tab-team" data-open="team" aria-controls="view-team" aria-selected="false" tabindex="-1">Команда<span class="badge" id="team-badge" hidden></span></button>
         <button type="button" role="tab" id="tab-forge" data-open="forge" aria-controls="view-forge" aria-selected="false" tabindex="-1">Плавка</button>
@@ -147,10 +140,22 @@
         </div>
         <h2>Шансы</h2>
         <ul class="odds" id="odds"></ul>
+      </div>
+
+      <div class="view" id="view-coins" role="tabpanel" aria-labelledby="tab-coins" hidden>
         <div id="upgrades-part" data-open="upgrades">
-          <h2>Улучшения гачи</h2>
+          <h2>Улучшения за монеты</h2>
+          <p class="team-hint">Всё это меняет гачу: удача, скидки и гаранты.</p>
           <ul class="upgrades" id="upgrades"></ul>
         </div>
+      </div>
+
+      <div class="view" id="view-sigils" role="tabpanel" aria-labelledby="tab-sigils" hidden>
+        <h2>Улучшения за печати</h2>
+        <p class="team-hint">Печати падают только с боссов. На них растёт боевой отряд целиком: урон, темп, время боя и добыча.</p>
+        <p class="sigil-count"><img src="assets/sigil.webp" alt="Печати:" width="32" height="32"><b id="sigils-count"></b></p>
+        <p class="team-hint" id="sigils-combat"></p>
+        <ul class="upgrades" id="sigil-upgrades"></ul>
       </div>
 
       <div class="view" id="view-quests" role="tabpanel" aria-labelledby="tab-quests" hidden>
@@ -174,7 +179,7 @@
         <div class="modes" role="group" aria-label="Что показать" data-open="looks">
           <button type="button" id="mode-pins" aria-pressed="true">Персонажи</button>
           <button type="button" id="mode-looks" aria-pressed="false">Облики</button>
-          <button type="button" id="mode-trips" aria-pressed="false" data-open="trips">Походы<span class="badge" id="trips-badge" hidden></span></button>
+          <button type="button" id="mode-acts" aria-pressed="false">Активности</button>
         </div>
         <div id="team-pins">
           <h2>Найдено <span id="found"></span></h2>
@@ -186,13 +191,59 @@
           <p class="team-hint">Облик меняет вид персонажа, доход остаётся прежним. <b id="looks-tokens"></b></p>
           <ul class="collection" id="looks"></ul>
         </div>
-        <div id="team-trips" hidden>
-          <h2 id="finds-count"></h2>
-          <p class="team-hint">Походы идут, даже когда игра закрыта. Ходят в них только те, кто с тобой навсегда. Каждая находка прибавляет доход.</p>
-          <ul id="trips"></ul>
-          <h2 class="skills-head">Способности <span id="fragments"></span></h2>
-          <p class="team-hint">За фрагменты из походов улучшай способности тех, кто с тобой навсегда.</p>
-          <ul class="collection" id="skills"></ul>
+        <div id="team-acts" hidden>
+          <div id="act-home">
+            <h2>Активности</h2>
+            <ul class="act-list">
+              <li><button type="button" class="act-card" id="act-squad-card" data-section="squad" data-open="boss">
+                <ul class="act-faces" id="act-squad-faces"></ul>
+                <span class="act-text"><b>Боевой отряд</b><span id="act-squad-status"></span></span>
+                <span class="act-go" aria-hidden="true"></span>
+              </button></li>
+              <li><button type="button" class="act-card" id="act-bosses-card" data-section="bosses" data-open="boss">
+                <span class="act-bosses" id="act-bosses-faces"></span>
+                <span class="act-text"><b>Боссы</b><span id="act-bosses-status"></span></span>
+                <span class="act-go" aria-hidden="true"></span>
+              </button></li>
+              <li><button type="button" class="act-card" id="act-trips-card" data-section="trips" data-open="trips">
+                <span class="act-trip-icon" aria-hidden="true"><img src="assets/finds/compass.webp" alt=""></span>
+                <span class="act-text"><b>Походы</b><span id="act-trips-status"></span></span>
+                <span class="badge" id="trips-badge" hidden></span>
+                <span class="act-go" aria-hidden="true"></span>
+              </button></li>
+            </ul>
+          </div>
+
+          <div id="act-squad" hidden>
+            <button type="button" class="act-back" data-section="home">Активности</button>
+            <h2>Боевой отряд</h2>
+            <p class="team-hint">Выбери до пяти персонажей. В бою урон зависит от ранга и от уровня способности, а печати с боссов усиливают весь отряд.</p>
+            <p class="squad-sum" id="squad-sum"></p>
+            <button type="button" class="quiet-button wide" id="squad-auto">Собрать сильнейших</button>
+            <ul class="collection" id="squad-list"></ul>
+          </div>
+
+          <div id="act-bosses" hidden>
+            <button type="button" class="act-back" data-section="home">Активности</button>
+            <h2>Боссы</h2>
+            <section class="squad-card" id="squad-card">
+              <ul class="party" id="squad-faces"></ul>
+              <div class="squad-card-text"><b>Боевой отряд</b><p id="squad-card-text"></p></div>
+              <button type="button" class="buy" data-section="squad">Изменить</button>
+            </section>
+            <p class="team-hint">Бой идёт в отдельной арене, пока не выйдет время. Отряд бьёт сам, а твои удары бьют сильнее всего. После боя босс возрождается.</p>
+            <ul class="bosses" id="bosses"></ul>
+          </div>
+
+          <div id="act-trips" hidden>
+            <button type="button" class="act-back" data-section="home">Активности</button>
+            <h2 id="finds-count"></h2>
+            <p class="team-hint">Походы идут, даже когда игра закрыта. Ходят в них только те, кто с тобой навсегда. Каждая находка прибавляет доход.</p>
+            <ul id="trips"></ul>
+            <h2 class="skills-head">Способности <span id="fragments"></span></h2>
+            <p class="team-hint">За фрагменты из походов улучшай способности тех, кто с тобой навсегда.</p>
+            <ul class="collection" id="skills"></ul>
+          </div>
         </div>
       </div>
 
@@ -252,6 +303,25 @@
       </div>
     </div>
     <p class="sr-only" id="reveal-live" aria-live="polite"></p>
+  </dialog>
+
+  <dialog id="fight" class="fight" aria-label="Бой с боссом">
+    <div class="fight-top">
+      <p class="fight-title" id="fight-title"></p>
+      <button type="button" class="fight-quit" id="fight-quit">Сдаться</button>
+    </div>
+    <div class="fight-arena">
+      <button type="button" class="fight-target" id="fight-target" aria-label="Ударить босса">
+        <span class="fight-ring" id="fight-ring" aria-hidden="true"></span>
+        <img id="fight-img" alt="" draggable="false">
+      </button>
+      <div class="fight-floats" id="fight-floats" aria-hidden="true"></div>
+    </div>
+    <div class="fight-bar" id="fight-bar" role="progressbar" aria-label="Здоровье босса" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="fight-fill"></i></div>
+    <p class="fight-meta"><span id="fight-hp"></span><span id="fight-time"></span></p>
+    <ul class="fight-squad" id="fight-squad"></ul>
+    <p class="fight-hint" id="fight-hint">Бей по боссу: отряд бьёт и сам, но твои удары сильнее</p>
+    <div class="fight-result" id="fight-result" hidden></div>
   </dialog>
 
   <dialog id="info"><div id="info-body"></div></dialog>

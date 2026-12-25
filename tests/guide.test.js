@@ -31,6 +31,8 @@ test('обучение: части открываются по одной и о�
     assert.ok(before - seen.length <= 0, 'за раз открывается не больше одной части');
   }
   const next = () => { const step = guideStep(state); if (step) { seen.push(step); learn(state, step); } return guideStep(state); };
+  state.stats.sigils = 1;
+  assert.equal(next(), null, 'печати объясняются после первой победы');
   state.stats.earned = 1e6;
   assert.equal(next(), null);
   state.ingots = 3;

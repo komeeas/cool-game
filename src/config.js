@@ -167,9 +167,63 @@ export const GUIDE = [
   { id: 'banner', stat: 'capsules', from: 12 },
   { id: 'looks', stat: 'capsules', from: 20 },
   { id: 'boss', stat: 'capsules', from: 25 },
+  { id: 'sigils', stat: 'sigils', from: 1 },
   { id: 'forge', stat: 'earned', from: 1e6 },
   { id: 'keep', stat: 'ingots', from: 1, strict: true },
   { id: 'trips', stat: 'forever', from: 3, strict: true },
+];
+
+/**
+ * Боевой отряд: до пяти персонажей, которых игрок выбирает сам. Бой с боссом идёт в отдельной арене:
+ * отряд бьёт сам, игрок добавляет удары рукой, а время боя ограничено.
+ * Урон персонажа растёт с рангом и с уровнем его способности (фрагменты).
+ */
+export const SQUAD = {
+  size: 5,
+  ranks: { F: 1, E: 2, D: 4, C: 8, B: 14, A: 24, S: 40, SS: 60, [SPECIAL_RANK]: 30 },
+  skill: 0.15, // к урону за каждую ступень способности
+};
+
+/**
+ * Боссы. Идут от слабого к сильному: здоровье, время боя и время возрождения растут.
+ * tokens, fragments и sigils — награда за победу (sigils — новая валюта, падает только с боссов),
+ * crowns — сколько корон даёт победа, каждая корона навсегда прибавляет crownIncome к доходу.
+ */
+export const BOSS = {
+  crownIncome: 0.005,
+  crownCap: 100,
+  attackMs: 900, // раз в столько миллисекунд отряд бьёт сам
+  tapMs: 220, // чаще этого рукой не ударить
+  failRest: 0.25, // недобитый босс отдыхает эту долю обычного времени
+};
+export const BOSSES = [
+  {
+    id: 'king', name: 'Король Монет', title: 'Лёгкий',
+    note: 'Считает себя главным. Корона тяжёлая, голова нет.',
+    hp: 3000, seconds: 45, cooldown: 600, tokens: 1, fragments: 2, sigils: 1,
+  },
+  {
+    id: 'piggy', name: 'Мадам Копилка', title: 'Средний',
+    note: 'Копит всё, что плохо лежит. И всё, что хорошо лежит.',
+    hp: 22000, seconds: 60, cooldown: 1800, tokens: 2, fragments: 4, sigils: 2,
+  },
+  {
+    id: 'dragon', name: 'Дракон-Скупердяй', title: 'Тяжёлый',
+    note: 'Один раз отдал монету. С тех пор об этом жалеет.',
+    hp: 110000, seconds: 75, cooldown: 3600, tokens: 3, fragments: 6, sigils: 4,
+  },
+];
+
+/**
+ * Улучшения за печати: боевой потенциал всей команды. Работают только в боях с боссами.
+ * step — прибавка за ступень, у rest — сколько времени возрождения снимает ступень.
+ */
+export const SIGIL_UPGRADES = [
+  { id: 'power', name: 'Сила отряда', max: 10, cost: 3, growth: 1.25, step: 0.06 },
+  { id: 'speed', name: 'Темп атаки', max: 8, cost: 4, growth: 1.25, step: 0.05 },
+  { id: 'time', name: 'Время боя', max: 6, cost: 6, growth: 1.3, step: 3 },
+  { id: 'trophy', name: 'Добыча', max: 6, cost: 8, growth: 1.3, step: 1 }, // +1 печать за победу
+  { id: 'rest', name: 'Передышка', max: 6, cost: 5, growth: 1.3, step: 0.07 },
 ];
 
 /** Куда писать игрокам, показывается в окне «Об игре». */
@@ -225,17 +279,6 @@ export const TRIPS = [
 ];
 export const PARTY_SIZE = 3;
 /** Сила отряда: очки за ранг, на родном маршруте в suited раз больше. С full очков добыча наибольшая. */
-/**
- * Стражи монеты (боссы). Идут по кругу, здоровье растёт с уровнем.
- * Урон стражу наносят монеты, заработанные командой, и клики игрока; офлайн тоже бьёт, но вдвое (как доход).
- * За победу дают жетоны и фрагменты, а каждая победа навсегда прибавляет crownIncome к доходу (до crownCap побед).
- */
-export const BOSS = { baseHp: 8000, growth: 1.6, crownIncome: 0.005, crownCap: 100, tokenCap: 2, fragmentCap: 3 };
-export const BOSSES = [
-  { id: 'king', name: 'Король Монет' },
-  { id: 'piggy', name: 'Мадам Копилка' },
-  { id: 'dragon', name: 'Дракон-Скупердяй' },
-];
 
 /** Комбо ручных кликов: серия без пауз длиннее windowMs растит множитель клика до ×3 на сотом ударе. */
 export const COMBO = { windowMs: 1600, max: 100, start: 10, per: 0.0035 };
