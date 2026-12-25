@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Капсулмон — кликер с гачей</title>
+  <meta name="description" content="Кликай по монете, открывай капсулы и собирай команду, которая кликает за тебя.">
+  <meta name="theme-color" content="#2458E6">
+  <link rel="icon" href="assets/icon.png" type="image/png">
+  <link rel="apple-touch-icon" href="assets/icon.png">
+  <link rel="preload" href="assets/hero.webp" as="image">
+  <link rel="preload" href="assets/fonts/dela-gothic-one-cyrillic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="title-screen" id="loading">
+    <img class="title-hero" src="assets/hero.webp" alt="" width="640" height="640">
+    <p class="title-name">Капсулмон</p>
+    <div class="title-actions">
+      <p id="loading-text" role="status">Загружаем игру</p>
+      <div class="bar" id="loading-bar" role="progressbar" aria-labelledby="loading-text" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+      <div id="loading-failed" hidden>
+        <p role="alert">Игра не загрузилась. Проверь интернет и попробуй ещё раз.</p>
+        <button type="button" class="main-button" onclick="location.reload()">Попробовать ещё раз</button>
+      </div>
+      <noscript>Для игры нужен JavaScript.</noscript>
+    </div>
+  </div>
+
+  <main class="game">
+    <h1 class="sr-only">Капсулмон</h1>
+    <section class="stage" aria-label="Монета и команда">
+      <header class="score">
+        <div>
+          <p class="coins"><img src="assets/coin.webp" alt="Монеты:" width="44" height="44"><span id="coins">0</span></p>
+          <p class="rates"><span id="income"></span><span id="click-value"></span><span id="ad-bonus"></span><span id="ingot-bonus"></span><span id="achievement-bonus"></span><span id="night-bonus"></span></p>
+        </div>
+        <div class="stage-buttons">
+        <button type="button" id="open-menu" class="icon-button" aria-label="Меню">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>
+        </button>
+        <button type="button" id="daily" class="icon-button" data-open="daily">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="4" y="9.5" width="16" height="10.5" rx="2"/><path d="M3 6.5h18v3H3zM12 6.5V20M12 6.2C10.500 2.500 6.500 2.700 7.200 5c.4 1.200 2.800 1.300 4.800 1.200 2 .1 4.400 0 4.800-1.200.7-2.300-3.300-2.500-4.800 1.200z"/>
+          </svg>
+          <span class="badge" id="daily-badge" hidden></span>
+        </button>
+        </div>
+      </header>
+      <div class="arena-box">
+        <div class="arena" id="arena">
+          <button type="button" class="coin" id="coin" aria-label="Кликнуть по монете"><img src="assets/coin.webp" alt="" draggable="false"></button>
+          <div id="team"></div>
+          <div id="floats" aria-hidden="true"></div>
+          <div id="effects"></div>
+          <p class="hint" id="hint" hidden>Кликай по монете и накопи на капсулу</p>
+        </div>
+        <div id="events"></div>
+        <p class="sr-only" id="event-live" aria-live="polite"></p>
+      </div>
+      <div class="stage-sound">
+        <button type="button" id="mute" class="icon-button" data-sound="muted" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z" fill="currentColor"/><path class="on" d="M16 9a4.2 4.2 0 0 1 0 6M18.8 6.2a8.2 8.2 0 0 1 0 11.6"/><path class="off" d="m16.5 9.5 5 5m0-5-5 5"/>
+          </svg>
+        </button>
+        <button type="button" id="music" class="icon-button" data-sound="music" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 17.500V5.500l10-2v12"/><circle cx="6.500" cy="17.500" r="2.500" fill="currentColor"/><circle cx="16.500" cy="15.500" r="2.500" fill="currentColor"/><path class="off" d="M3.500 3.500l17 17"/>
+          </svg>
+        </button>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="Гача и коллекция">
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" id="tab-gacha" aria-controls="view-gacha" aria-selected="true">Гача</button>
+        <button type="button" role="tab" id="tab-quests" data-open="quests" aria-controls="view-quests" aria-selected="false" tabindex="-1">Задания<span class="badge" id="quest-badge" hidden></span></button>
+        <button type="button" role="tab" id="tab-team" data-open="team" aria-controls="view-team" aria-selected="false" tabindex="-1">Команда</button>
+        <button type="button" role="tab" id="tab-forge" data-open="forge" aria-controls="view-forge" aria-selected="false" tabindex="-1">Плавка</button>
+      </div>
+
+      <div class="guide" id="guide" hidden>
+        <img src="assets/hero.webp" alt="" width="60" height="60">
+        <div>
+          <p id="guide-text" aria-live="polite"></p>
+          <button type="button" class="guide-go" id="guide-go"></button>
+        </div>
+        <button type="button" class="guide-close" id="guide-close" aria-label="Закрыть подсказку">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+
+      <div class="view" id="view-gacha" role="tabpanel" aria-labelledby="tab-gacha">
+        <div class="modes" role="group" aria-label="Какие капсулы открывать" data-open="banner">
+          <button type="button" id="mode-usual" aria-pressed="true">Обычные</button>
+          <button type="button" id="mode-banner" aria-pressed="false">Баннер<b>SS</b></button>
+        </div>
+        <div class="pull" id="pull">
+          <article class="banner" id="banner" hidden>
+            <div class="banner-text">
+              <p class="banner-time"><span id="banner-shift"></span><span id="banner-time"></span></p>
+              <h2 id="banner-name"></h2>
+              <p id="banner-ability"></p>
+            </div>
+            <img class="banner-hero" id="banner-hero" alt="">
+            <div class="banner-featured"><span>Выпадают чаще</span><ul id="banner-featured"></ul></div>
+          </article>
+          <svg class="machine" id="machine" viewBox="0 0 200 262" aria-hidden="true">
+            <g stroke="#0A1430" stroke-width="5" stroke-linejoin="round">
+              <path d="M78 18h44v14H78z" fill="#F0392B"/>
+              <circle cx="100" cy="88" r="66" fill="#CFE4FF"/>
+              <g stroke-width="3.5"><g transform="rotate(-20 52 118)"><path d="M37 118a15 15 0 0 1 30 0z" fill="#fff"/><path d="M37 118a15 15 0 0 0 30 0z" fill="#A9B4C4"/><circle cx="52" cy="118" r="15" fill="none"/><path d="M37 118h30"/></g><g transform="rotate(-12 84 124)"><path d="M69 124a15 15 0 0 1 30 0z" fill="#fff"/><path d="M69 124a15 15 0 0 0 30 0z" fill="#57B947"/><circle cx="84" cy="124" r="15" fill="none"/><path d="M69 124h30"/></g><g transform="rotate(-37 117 124)"><path d="M102 124a15 15 0 0 1 30 0z" fill="#fff"/><path d="M102 124a15 15 0 0 0 30 0z" fill="#8B6CF0"/><circle cx="117" cy="124" r="15" fill="none"/><path d="M102 124h30"/></g><g transform="rotate(42 149 117)"><path d="M134 117a15 15 0 0 1 30 0z" fill="#fff"/><path d="M134 117a15 15 0 0 0 30 0z" fill="#C98B55"/><circle cx="149" cy="117" r="15" fill="none"/><path d="M134 117h30"/></g><g transform="rotate(0 68 93)"><path d="M53 93a15 15 0 0 1 30 0z" fill="#fff"/><path d="M53 93a15 15 0 0 0 30 0z" fill="#F0509A"/><circle cx="68" cy="93" r="15" fill="none"/><path d="M53 93h30"/></g><g transform="rotate(11 101 96)"><path d="M86 96a15 15 0 0 1 30 0z" fill="#fff"/><path d="M86 96a15 15 0 0 0 30 0z" fill="#FFC629"/><circle cx="101" cy="96" r="15" fill="none"/><path d="M86 96h30"/></g><g transform="rotate(-31 133 92)"><path d="M118 92a15 15 0 0 1 30 0z" fill="#fff"/><path d="M118 92a15 15 0 0 0 30 0z" fill="#1FC7B4"/><circle cx="133" cy="92" r="15" fill="none"/><path d="M118 92h30"/></g><g transform="rotate(-39 86 66)"><path d="M71 66a15 15 0 0 1 30 0z" fill="#fff"/><path d="M71 66a15 15 0 0 0 30 0z" fill="#C98B55"/><circle cx="86" cy="66" r="15" fill="none"/><path d="M71 66h30"/></g><g transform="rotate(-42 118 65)"><path d="M103 65a15 15 0 0 1 30 0z" fill="#fff"/><path d="M103 65a15 15 0 0 0 30 0z" fill="#A9B4C4"/><circle cx="118" cy="65" r="15" fill="none"/><path d="M103 65h30"/></g></g>
+              <path d="M26 138h148l10 104q0 10-10 10H26q-10 0-10-10z" fill="#F0392B"/>
+              <path d="M22 134h156v16H22z" fill="#FFC629"/>
+              <g><circle cx="70" cy="190" r="25" fill="#fff"/><path d="M50 183h40v14H50z" fill="#FFC629"/></g>
+              <path d="M112 176q0-10 10-10h30q10 0 10 10v52h-50z" fill="#0A1430"/>
+              <path d="M112 206h50v22h-50z" fill="#fff"/>
+            </g>
+            <path d="M52 70q8-24 30-32" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
+          </svg>
+          <div class="pull-side">
+            <button type="button" class="pull-button" data-pull="1"><span>1 капсула</span><b class="price"></b></button>
+            <button type="button" class="pull-button" data-pull="10"><span>10 капсул</span><b class="price"></b></button>
+            <button type="button" class="token-button" id="use-tokens" hidden><span>За жетоны</span><b></b></button>
+            <p id="pity"></p>
+            <div class="bar" id="pity-bar" aria-hidden="true"></div>
+            <p id="ss-pity"></p>
+            <div class="bar" id="ss-pity-bar" aria-hidden="true"></div>
+            <p id="banner-next"></p>
+          </div>
+        </div>
+        <h2>Шансы</h2>
+        <ul class="odds" id="odds"></ul>
+        <div id="upgrades-part" data-open="upgrades">
+          <h2>Улучшения гачи</h2>
+          <ul class="upgrades" id="upgrades"></ul>
+        </div>
+      </div>
+
+      <div class="view" id="view-quests" role="tabpanel" aria-labelledby="tab-quests" hidden>
+        <div class="quests-head">
+          <p>За задания дают жетоны. Один жетон открывает одну капсулу.</p>
+          <button type="button" class="buy" id="claim-all">Забрать всё</button>
+        </div>
+        <div class="ad-offer" id="ad-offer" hidden>
+          <div><h3>Двойной доход</h3><p id="ad-text"></p></div>
+          <button type="button" class="buy" id="watch-ad"></button>
+        </div>
+        <h2>Поручения</h2>
+        <ul class="quests" id="orders"></ul>
+        <h2>Достижения</h2>
+        <p id="achievements-hint"></p>
+        <ul class="quests" id="achievements"></ul>
+        <p id="achievements-done" hidden>Все достижения получены.</p>
+      </div>
+
+      <div class="view" id="view-team" role="tabpanel" aria-labelledby="tab-team" hidden>
+        <div class="modes" role="group" aria-label="Что показать" data-open="looks">
+          <button type="button" id="mode-pins" aria-pressed="true">Персонажи</button>
+          <button type="button" id="mode-looks" aria-pressed="false">Облики</button>
+        </div>
+        <div id="team-pins">
+          <h2>Найдено <span id="found"></span></h2>
+          <p class="team-hint">Нажми на персонажа, чтобы узнать его способность.</p>
+          <ul class="collection" id="collection"></ul>
+        </div>
+        <div id="team-looks" hidden>
+          <h2>Куплено <span id="looks-count"></span></h2>
+          <p class="team-hint">Облик меняет вид персонажа, доход остаётся прежним. <b id="looks-tokens"></b></p>
+          <ul class="collection" id="looks"></ul>
+        </div>
+      </div>
+
+      <div class="view" id="view-forge" role="tabpanel" aria-labelledby="tab-forge" hidden>
+        <div class="forge-head">
+          <svg viewBox="0 0 120 84" width="120" height="84" aria-hidden="true">
+            <g stroke="#0A1430" stroke-width="5" stroke-linejoin="round">
+              <path d="M34 8h36l10 30H24z" fill="#FFC629"/><path d="M70 8l14 6 12 28-16-4z" fill="#D99A00"/>
+              <path d="M14 40h40l10 34H4z" fill="#FFC629"/><path d="M66 40h40l10 34H56z" fill="#FFC629"/>
+            </g>
+            <path d="M40 17h20M22 50h20M74 50h20" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+          </svg>
+          <div>
+            <p class="forge-count" id="ingots"></p>
+            <p id="forge-now"></p>
+          </div>
+        </div>
+        <p id="forge-status"></p>
+        <div class="bar" id="forge-bar" aria-hidden="true"></div>
+        <button type="button" class="main-button" id="remelt"></button>
+        <div class="trade">
+          <div><h3>Сгорит</h3><ul><li>Монеты</li><li>Команда и уровни</li><li>Улучшения гачи</li><li>Поручения</li></ul></div>
+          <div><h3>Останется</h3><ul><li>Слитки и их бонус</li><li>Жетоны и облики</li><li>Достижения</li><li>Персонажи SS, но с 1 уровня</li><li>Черепаха и её дни</li></ul></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog class="title-screen" id="menu" aria-label="Меню">
+    <div class="title-sound">
+      <button type="button" class="icon-button" data-sound="muted"></button>
+      <button type="button" class="icon-button" data-sound="music"></button>
+    </div>
+    <img class="title-hero" src="assets/hero.webp" alt="" width="640" height="640">
+    <p class="title-name">Капсулмон</p>
+    <div class="title-actions">
+      <button type="button" class="main-button" id="play" autofocus></button>
+      <button type="button" class="ghost-button" id="transfer">Перенести сохранение</button>
+      <button type="button" class="ghost-button" id="about">Об игре</button>
+      <button type="button" class="text-button" id="reset">Начать заново</button>
+    </div>
+  </dialog>
+
+  <dialog id="reveal" aria-label="Открытие капсул">
+    <ul id="drops"></ul>
+    <div class="reveal-bottom">
+      <button type="button" class="ghost-button" id="skip">Открыть сразу</button>
+      <div class="row" id="reveal-actions" hidden>
+        <button type="button" class="main-button" id="take">Забрать</button>
+        <button type="button" class="again-button" id="again"><span id="again-label"></span><b class="price"></b></button>
+      </div>
+    </div>
+    <p class="sr-only" id="reveal-live" aria-live="polite"></p>
+  </dialog>
+
+  <dialog id="info"><div id="info-body"></div></dialog>
+
+  <script>
+    function loadingFailed() {
+      for (const id of ['loading-text', 'loading-bar']) document.getElementById(id).hidden = true;
+      document.getElementById('loading-failed').hidden = false;
+    }
+  </script>
+  <script type="module" src="src/main.js" onerror="loadingFailed()"></script>
+</body>
+</html>

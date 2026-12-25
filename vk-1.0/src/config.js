@@ -1,0 +1,204 @@
+// Весь баланс игры лежит здесь. После правок запусти `npm run simulate`,
+// чтобы увидеть, как изменился темп прохождения.
+
+/** Ранги от слабого к сильному. weight — базовый вес выпадения. SS выпадает только с баннера. */
+export const RANKS = [
+  { id: 'F', weight: 45 },
+  { id: 'E', weight: 28 },
+  { id: 'D', weight: 15 },
+  { id: 'C', weight: 8 },
+  { id: 'B', weight: 3 },
+  { id: 'A', weight: 0.9 },
+  { id: 'S', weight: 0.1 },
+  { id: 'SS', weight: 0.03 },
+];
+
+/** Особый ранг: в капсулах не выпадает, персонаж приходит за дни в игре. */
+export const SPECIAL_RANK = 'EX';
+
+/** Гарант выдаёт персонажа этого ранга или выше. */
+export const PITY_RANK = 'A';
+
+/**
+ * power — монет за один клик на 1 уровне, interval — секунд между кликами.
+ * Картинка: assets/pins/<id>.webp, 512×512, прозрачный фон.
+ */
+export const CHARACTERS = [
+  { id: 'sock', rank: 'F', name: 'Носок', power: 1, interval: 2, note: 'Пару так и не нашёл. Зато нашёл работу.' },
+  { id: 'rock', rank: 'F', name: 'Камень', power: 3, interval: 5, note: 'Кликает редко. Лежит уверенно.' },
+  { id: 'mushroom', rank: 'E', name: 'Мухомор', power: 2, interval: 1.4, note: 'Не ешь его. Он на смене.' },
+  { id: 'frog', rank: 'E', name: 'Лягушка', power: 6, interval: 3.5, note: 'Бьёт по монете языком. Монета против.' },
+  { id: 'hamster', rank: 'D', name: 'Хомяк', power: 5, interval: 1, note: 'Половину заработка держит за щекой.' },
+  { id: 'owl', rank: 'D', name: 'Сова', power: 20, interval: 3.5, note: 'Берёт только ночные смены.' },
+  { id: 'hedgehog', rank: 'C', name: 'Ёж-курьер', power: 16, interval: 0.8, note: 'Доставит клик за тридцать минут или быстрее.' },
+  { id: 'cat', rank: 'C', name: 'Кот-бухгалтер', power: 60, interval: 2.5, note: 'Знает, куда делись твои монеты.' },
+  { id: 'raccoon', rank: 'C', name: 'Енот-старьёвщик', power: 36, interval: 1.6, note: 'В рюкзаке есть всё. Половина даже работает.' },
+  { id: 'goose', rank: 'B', name: 'Гусь', power: 70, interval: 0.8, note: 'Договориться с ним нельзя.' },
+  { id: 'penguin', rank: 'B', name: 'Лорд Пингвин', power: 260, interval: 2.5, note: 'Кликает тростью, чтобы не снимать перчатки.' },
+  { id: 'otter', rank: 'B', name: 'Выдра', power: 110, interval: 1.2, note: 'Ракушку не отдаст. Монету принесёт.' },
+  { id: 'octopus', rank: 'A', name: 'Осьминог', power: 200, interval: 0.5, note: 'Восемь щупалец — восемь кликов за раз.' },
+  { id: 'robot', rank: 'A', name: 'Кликер-3000', power: 1000, interval: 2, note: 'Собран ради одной кнопки.' },
+  { id: 'fox', rank: 'A', name: 'Лис-ниндзя', power: 360, interval: 0.8, note: 'Клик слышно уже после того, как он ушёл.' },
+  { id: 'dragon', rank: 'S', name: 'Дракон-казначей', power: 6000, interval: 2.5, note: 'Монету обнял и больше не отдаст.' },
+  { id: 'goldfish', rank: 'S', name: 'Золотая Рыбка', power: 3000, interval: 1, note: 'Все три желания уже потратила на тебя.' },
+  { id: 'whale', rank: 'SS', name: 'Космокит', power: 24000, interval: 3, note: 'Проплывал мимо планеты и увидел монету.' },
+  { id: 'bear', rank: 'SS', name: 'Северный Медведь', power: 45000, interval: 5, note: 'Правит зимой. В основном лёжа.' },
+  { id: 'phoenix', rank: 'SS', name: 'Феникс', power: 8500, interval: 1, note: 'Сгорает на работе. Каждый раз возвращается.' },
+  { id: 'turtle', rank: SPECIAL_RANK, name: 'Вечная Черепаха', power: 5000, interval: 5, note: 'Никуда не спешит. Помнит каждый твой день.' },
+];
+
+/**
+ * Числа способностей. Способность работает, пока персонаж в команде, и не зависит от уровня.
+ * Правила и описания — в src/abilities.js, описания подставляют эти же числа.
+ */
+export const ABILITIES = {
+  sock: { perMember: 0.01 }, // доход команды за каждого персонажа
+  rock: { offline: 0.1 }, // прибавка к доле офлайн-дохода
+  mushroom: { ranks: ['F', 'E', 'D'], boost: 0.5 },
+  frog: { click: 0.2 },
+  hamster: { every: 30, seconds: 3 }, // раз в every секунд отдаёт доход команды за seconds секунд
+  owl: { from: 21, to: 6, boost: 0.25 }, // часы по времени игрока
+  hedgehog: { shorter: 0.2 },
+  cat: { discount: 0.08 },
+  goose: { chance: 0.1, power: 10 },
+  penguin: { ranks: ['B', 'A', 'S', 'SS'], boost: 0.15 },
+  octopus: { every: 8, power: 8 },
+  robot: { faster: 0.1 },
+  dragon: { ingots: 0.2 },
+  goldfish: { luck: 3 },
+  raccoon: { discount: 0.1 }, // скидка на улучшения
+  otter: { bonus: 0.03 }, // к шансу бесплатной капсулы
+  fox: { fusion: 0.05 }, // к шансу двойного дубля
+  whale: { boost: 0.3 },
+  bear: { offline: 0.4 }, // прибавка к доле офлайн-дохода
+  phoenix: { tokens: 15 }, // жетонов после каждой переплавки
+  turtle: { perDay: 0.1 }, // к своему доходу за каждый сыгранный день
+};
+
+/** Дубликат поднимает уровень. На этих уровнях доход дополнительно удваивается. */
+export const LEVEL_MILESTONES = [5, 10, 25, 50, 100, 200];
+
+export const PULL_PRICE = { base: 25, scale: 4.5, exponent: 3.6 };
+
+/**
+ * Номер баланса записывается в сохранение. Старые сохранения пересчитываются по LEGACY_ECONOMY,
+ * чтобы у тех, кто уже играет, не подскочила цена капсулы и не отодвинулась переплавка.
+ */
+export const ECONOMY = 2;
+export const LEGACY_ECONOMY = { scale: 6, exponent: 3.2, unlock: 15e6 };
+
+/**
+ * Временный баннер. Баннеры из BANNERS сменяются по кругу каждые days дней, считая от start.
+ * price — во сколько раз капсула дороже обычной (в монетах и в жетонах), pity — за сколько капсул
+ * баннера точно выпадет SS, share — доля персонажа из featured внутри своего ранга.
+ */
+export const BANNER = { start: Date.UTC(2026, 11, 21), days: 7, price: 2, pity: 200, share: 0.6 };
+/** ss — единственный SS этого баннера, featured — персонажи с повышенным шансом, не больше одного на ранг. */
+export const BANNERS = [
+  { id: 'space', name: 'Космическая смена', ss: 'whale', featured: ['robot', 'otter', 'raccoon'] },
+  { id: 'winter', name: 'Зимняя смена', ss: 'bear', featured: ['fox', 'penguin', 'cat'] },
+  { id: 'fire', name: 'Огненная смена', ss: 'phoenix', featured: ['dragon', 'goose', 'hedgehog'] },
+];
+
+/**
+ * Случайные события. every — границы паузы между ними в секундах, first — пауза перед самым первым.
+ * weight — вес выпадения, flight — секунд на сцене, lasts — сколько действует усиление,
+ * taps — сколько раз нужно нажать. Картинка: assets/events/<id>.webp, 384×384.
+ */
+export const EVENTS = {
+  first: 45,
+  every: [75, 150],
+  kinds: [
+    { id: 'gold', weight: 35, flight: 9, lasts: 15, income: 3 }, // множитель дохода
+    { id: 'purse', weight: 30, flight: 9, seconds: 30, min: 15 }, // доход команды за seconds, не меньше min
+    { id: 'energy', weight: 20, flight: 9, lasts: 10, click: 7 }, // множитель клика игрока
+    { id: 'thief', weight: 15, flight: 12, taps: 6, tokens: 1 },
+  ],
+};
+
+/** Награды за вход по дням, список идёт по кругу. Персонаж приходит один раз, дальше вместо него жетоны again. */
+export const DAILY = {
+  rewards: [{ tokens: 2 }, { tokens: 2 }, { tokens: 3 }, { tokens: 3 }, { tokens: 4 }, { tokens: 5 }, { character: 'turtle', again: 10 }],
+};
+
+/**
+ * Обучение: часть игры открывается, когда счётчик stat за всё время дошёл до from. Подсказки к
+ * ним лежат в src/ui/guide.js.
+ */
+export const GUIDE = [
+  { id: 'team', stat: 'capsules', from: 1 },
+  { id: 'upgrades', stat: 'capsules', from: 3 },
+  { id: 'quests', stat: 'capsules', from: 5 },
+  { id: 'daily', stat: 'capsules', from: 8 },
+  { id: 'banner', stat: 'capsules', from: 12 },
+  { id: 'looks', stat: 'capsules', from: 20 },
+  { id: 'forge', stat: 'earned', from: 1e6 },
+];
+
+/** Куда писать игрокам, показывается в окне «Об игре». */
+export const SUPPORT = { text: 'группа ВКонтакте', url: 'https://vk.ru/club244489161' };
+
+/** Реклама за награду, только в версии для ВКонтакте: множитель дохода, на сколько секунд и сколько раз в день. */
+export const AD = { income: 2, seconds: 600, perDay: 5 };
+
+/** Облики: другой вид персонажа за жетоны, на доход не влияют. Картинка: assets/looks/<id>.webp, 512×512. */
+export const LOOKS = [
+  { id: 'sock-gift', character: 'sock', name: 'Подарочный', price: 15 },
+  { id: 'rock-disco', character: 'rock', name: 'Диско-шар', price: 15 },
+  { id: 'frog-princess', character: 'frog', name: 'Царевна', price: 20 },
+  { id: 'hamster-space', character: 'hamster', name: 'Космонавт', price: 25 },
+  { id: 'cat-newyear', character: 'cat', name: 'Новогодний', price: 30 },
+  { id: 'goose-pirate', character: 'goose', name: 'Пират', price: 40 },
+  { id: 'octopus-dj', character: 'octopus', name: 'Диджей', price: 60 },
+  { id: 'dragon-ice', character: 'dragon', name: 'Ледяной', price: 90 },
+];
+
+/** Клик игрока: 1 монета + доля от дохода команды в секунду. */
+export const CLICK_TEAM_SHARE = 0.1;
+
+export const OFFLINE = { maxSeconds: 8 * 3600, rate: 0.5, minSeconds: 60 };
+
+/** Все улучшения относятся к гаче. */
+export const UPGRADES = [
+  { id: 'luck', name: 'Удача', max: 20, cost: 300, growth: 2.2, step: 1.035 },
+  { id: 'discount', name: 'Скидка', max: 15, cost: 500, growth: 2.3, step: 0.03 },
+  { id: 'pity', name: 'Гарант', max: 10, cost: 1500, growth: 3, step: 4, base: 60 },
+  { id: 'bonus', name: 'Лишняя капсула', max: 10, cost: 1000, growth: 3, step: 0.03 },
+  { id: 'fusion', name: 'Двойной дубль', max: 10, cost: 2500, growth: 3, step: 0.05 },
+];
+
+/** Поручения: ACTIVE штук одновременно, после награды на их место приходят новые. */
+export const ACTIVE_ORDERS = 3;
+export const ORDERS = [
+  { id: 'clicks', target: 400, reward: 1 },
+  { id: 'capsules', target: 15, reward: 1 },
+  { id: 'earned', seconds: 480, min: 500, reward: 1 }, // цель зависит от дохода команды
+  { id: 'dupes', target: 12, reward: 1 },
+  { id: 'rare', target: 4, reward: 2 },
+  { id: 'upgrades', target: 3, reward: 1 },
+];
+/** Поручение rare засчитывает персонажей этого ранга и выше. */
+export const RARE_RANK = 'C';
+
+/** Достижения: ступени [цель, награда в жетонах]. Не сбрасываются при переплавке. */
+export const ACHIEVEMENTS = [
+  { id: 'capsules', tiers: [[25, 1], [100, 2], [300, 3], [1000, 5], [3000, 10]] },
+  { id: 'found', tiers: [[7, 1], [10, 1], [12, 2], [14, 5], [17, 5], [20, 10], [21, 10]] },
+  { id: 'ranks', tiers: RANKS.map((r, i) => [CHARACTERS.filter((c) => c.rank === r.id).length, Math.max(1, i - 1)]) },
+  { id: 'level', tiers: [[5, 1], [10, 1], [25, 2], [50, 5], [100, 10]] },
+  { id: 'goose', tiers: [[3, 1], [10, 3], [25, 5]] },
+  { id: 'income', tiers: [[100, 1], [1e3, 1], [1e4, 2], [1e5, 3], [1e6, 5], [1e7, 10]] },
+  { id: 'clicks', tiers: [[500, 1], [2e3, 2], [1e4, 4], [5e4, 8]] },
+  { id: 'upgrades', tiers: [[10, 1], [30, 2], [80, 3], [200, 5]] },
+  { id: 'events', tiers: [[5, 1], [25, 2], [100, 4], [300, 8]] },
+  { id: 'remelts', tiers: [[1, 3], [3, 4], [5, 5], [10, 10]] },
+];
+/** Каждая полученная ступень навсегда даёт столько к доходу. Прибавки складываются. */
+export const ACHIEVEMENT_INCOME = 0.01;
+
+/**
+ * Переплавка (престиж). Открывается, когда за заход заработано unlock монет, и сразу даёт
+ * firstReward слитков, дальше firstReward * (заработано / unlock) ^ exponent.
+ * Каждый слиток навсегда даёт +incomePerIngot к доходу, каждая переплавка — +1 к удаче.
+ */
+export const PRESTIGE = { unlock: 30e6, firstReward: 3, exponent: 1 / 3, incomePerIngot: 0.1, maxLuck: 10 };
