@@ -67,15 +67,15 @@ test('стражи: корона усиливает силу клика перс
   assert.ok(Math.abs(teamIncome(s) / incomeBefore - 1.25) < 1e-9);
 });
 
-test('комбо: растёт от плотных кликов, не растёт от автокликера, спадает от паузы', () => {
+test('комбо: каждый клик в серию, спадает от паузы', () => {
   const s = createState(0);
   const at = (t) => clickCoin(s, t);
-  assert.deepEqual([at(0).combo, at(10).combo, at(20).combo], [1, 1, 1], 'щелчки чаще 120 мс серию не растят');
+  assert.deepEqual([at(0).combo, at(10).combo, at(20).combo], [1, 2, 3], 'быстрые клики, хоть двумя пальцами, все в серии');
   let last;
   for (let i = 1; i <= 60; i += 1) last = at(i * 200);
-  assert.equal(last.combo, 61);
-  assert.ok(last.mult > 1.6, 'к шестидесятому клику множитель заметно больше одного');
-  assert.equal(s.stats.combo, 61);
+  assert.equal(last.combo, 63);
+  assert.ok(last.mult > 1.15, 'к шестидесятому клику множитель заметно больше одного');
+  assert.equal(s.stats.combo, 63);
   assert.equal(at(60 * 200 + COMBO.windowMs + 1).combo, 1, 'пауза длиннее окна сбрасывает серию');
   for (let i = 0; i < 200; i += 1) last = at(100_000 + i * 200);
   assert.equal(last.combo, COMBO.max, 'выше сотни комбо не бывает');

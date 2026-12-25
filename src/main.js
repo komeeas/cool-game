@@ -1,5 +1,5 @@
 import {
-  buyUpgrade, clickCoin, collectOffline, createState, priceFactor, pull, pullPrice, pullWithTokens,
+  buyUpgrade, clickCoin, collectOffline, createState, priceFactor, pull, pullPrice, pullWithTokens, redeemPromo,
 } from './game.js';
 import { isNight } from './abilities.js';
 import { COMBO, EVENTS } from './config.js';
@@ -19,7 +19,7 @@ import { setMusic, wakeMusic } from './music.js';
 import { pauseAudio, setMuted, sound } from './sound.js';
 import { exportCode, readCode } from './transfer.js';
 import {
-  confirmRemelt, confirmReset, showAbout, showAdFailed, showAdReward, showCharacter, showDaily, showLoaded, showLooks, showOffline, showRemelted, showTabLost, showTransfer,
+  confirmRemelt, confirmReset, showAbout, showAdFailed, showAdReward, showCharacter, showDaily, showLoaded, showLooks, showOffline, showPromo, showRemelted, showTabLost, showTransfer,
   whenClosed,
 } from './ui/dialogs.js';
 import { createAds } from './ui/ads.js';

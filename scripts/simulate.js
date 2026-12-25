@@ -77,7 +77,7 @@ for (let run = 0; run < RUNS; run += 1) {
   let untilEvent = nextDelay(state, eventRng);
   for (let s = 1; s <= MARKS.at(-1) * 60; s += 1) {
     // Первые 15 минут игрок активно кликает, дальше заглядывает на 10 секунд в минуту.
-    if (s < 900 || s % 60 < 10) for (let i = 0; i < CLICKS_PER_SECOND; i += 1) clickCoin(state);
+    if (s < 900 || s % 60 < 10) for (let i = 0; i < CLICKS_PER_SECOND; i += 1) clickCoin(state, s * 1000 + i * 250);
     play(state, timers, 1, rng);
     untilEvent -= 1;
     if (EVENTS_ON && untilEvent <= 0) {

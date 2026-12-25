@@ -233,8 +233,9 @@ export function teamIncome(state) {
 export const steadyIncome = (state) => teamIncome(withoutBoosts(state));
 
 /** Обычный клик игрока, без ударов Осьминога. */
-export const playerClickValue = (state) => (
-  Math.floor((1 + teamIncome(state) * CLICK_TEAM_SHARE) * playerClickBoost(state) * eventPower(state, 'energy', 'click'))
+export const playerClickValue = (state, mult = 1) => (
+  // Комбо усиливает только часть клика от дохода команды: в самом начале клик и так главный, ускорять его не надо.
+  Math.floor((1 + teamIncome(state) * CLICK_TEAM_SHARE * mult) * playerClickBoost(state) * eventPower(state, 'energy', 'click'))
 );
 
 /** Множитель ручного клика от комбо: первые клики без изменений, дальше растёт до ×3. */
@@ -252,18 +253,14 @@ export function comboState(state, now = Date.now()) {
 /** Возвращает { value, big, combo, mult }: big — усиленный клик Лягушки, combo и mult — серия быстрых кликов. */
 export function clickCoin(state, now = Date.now()) {
   state.stats.clicks += 1;
-  const gap = state.comboAt ? now - state.comboAt : Infinity;
-  if (gap <= COMBO.windowMs) {
-    // Щелчки быстрее minInterval серию не растят: комбо зарабатывается живой рукой, а не автокликером.
-    if (gap >= COMBO.minIntervalMs) state.combo = Math.min(COMBO.max, state.combo + 1);
-  } else {
-    state.combo = 1;
-  }
+  const gap = state.combo > 0 ? now - state.comboAt : Infinity;
+  // Каждый клик — в серию: два пальца, десять пальцев или автокликер разницы не делают.
+  state.combo = gap <= COMBO.windowMs ? Math.min(COMBO.max, state.combo + 1) : 1;
   state.comboAt = now;
   state.stats.combo = Math.max(state.stats.combo, state.combo);
   const power = bigClickPower(state, state.stats.clicks);
   const mult = comboMultiplier(state.combo);
-  const value = Math.floor(playerClickValue(state) * power * mult);
+  const value = Math.floor(playerClickValue(state, mult) * power);
   earn(state, value);
   damageBoss(state, value);
   return { value, big: power > 1, combo: state.combo, mult };

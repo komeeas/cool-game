@@ -238,7 +238,7 @@ export const BOSSES = [
 ];
 
 /** Комбо ручных кликов: серия без пауз длиннее windowMs растит множитель клика до ×3 на сотом ударе. */
-export const COMBO = { windowMs: 1600, minIntervalMs: 120, max: 100, start: 10, per: 0.012 };
+export const COMBO = { windowMs: 1600, max: 100, start: 10, per: 0.0035 };
 
 export const TRIP_POWER = { ranks: { F: 1, E: 2, D: 3, C: 4, B: 6, A: 8, S: 10, SS: 12, [SPECIAL_RANK]: 10 }, suited: 2, full: 36 };
 /** Каждая находка навсегда даёт столько к доходу. Прибавки складываются. */
