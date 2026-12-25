@@ -36,7 +36,7 @@ const ACHIEVEMENT_RULES = {
   upgrades: { title: (n) => `Купи ${upgrades(n)}`, value: (s) => s.stats.upgrades },
   events: { title: (n) => `Поймай что-нибудь на лету ${times(n)}`, value: (s) => s.stats.events },
   trips: { title: (n) => `Заверши ${n} ${plural(n, 'поход', 'похода', 'походов')}`, value: (s) => s.stats.trips },
-  bosses: { title: (n) => `Повергни ${n} ${plural(n, 'стража', 'стража', 'стражей')}`, value: (s) => s.bossKills },
+  bosses: { title: (n) => `Повергни ${n} ${plural(n, 'босса', 'боссов', 'боссов')}`, value: (s) => s.bossKills },
   combo: { title: (n) => `Доведи комбо до ${n}`, value: (s) => s.stats.combo },
   remelts: { title: (n) => `Переплавь монету ${times(n)}`, value: (s) => s.remelts },
 };
