@@ -83,6 +83,26 @@ export function createPanel({ getBanner, onPull, onTokens, onUpgrade, onSigil, o
   const sigilRows = buildUpgrades(SIGIL_UPGRADES, SIGIL_EFFECTS, onSigil);
   $('#sigil-upgrades').append(...sigilRows.map((r) => r.button.closest('li')));
 
+  // Улучшения живут внутри «Гачи»: сверху «Монеты», справа «Печати».
+  let upgradeMode = 'coins';
+  const upgradeModes = [[$('#mode-coins'), 'coins'], [$('#mode-sigils'), 'sigils']];
+  for (const [button, mode] of upgradeModes) {
+    button.addEventListener('click', () => {
+      upgradeMode = mode;
+      if (latest) render(latest);
+      else renderUpgradeModes();
+      onTab();
+    });
+  }
+
+  function renderUpgradeModes() {
+    for (const [button, mode] of upgradeModes) button.setAttribute('aria-pressed', String(mode === upgradeMode));
+    // Пока улучшения не открылись, плашка спрятана и списков не видно вовсе.
+    const shut = $('#upgrade-modes').hidden;
+    $('#upgrades-part').hidden = shut || upgradeMode !== 'coins';
+    $('#sigil-part').hidden = shut || upgradeMode !== 'sigils';
+  }
+
   const pullButtons = [...document.querySelectorAll('[data-pull]')].map((el) => ({ el, count: Number(el.dataset.pull) }));
   for (const { el, count } of pullButtons) el.addEventListener('click', () => onPull(count, onBanner));
 
@@ -232,7 +252,7 @@ export function createPanel({ getBanner, onPull, onTokens, onUpgrade, onSigil, o
         button.innerHTML = label;
       }
       button.classList.toggle('maxed', maxed);
-      button.setAttribute('aria-label', maxed ? `${u.name}: максимум` : `Улучшить «${u.name}» за ${formatNumber(sigilPrices[u.id])} печатей`);
+      button.setAttribute('aria-label', maxed ? `${u.name}: максимум` : `Улучшить «${u.name}» за ${formatNumber(sigilPrices[u.id])} ${plural(sigilPrices[u.id], 'печать', 'печати', 'печатей')}`);
     }
     setText($('#sigils-count'), formatNumber(state.sigils));
     const squad = squadMembers(state);
@@ -240,6 +260,7 @@ export function createPanel({ getBanner, onPull, onTokens, onUpgrade, onSigil, o
       ? `Отряд: ${squad.length} из 5, урон ${formatNumber(squadDamage(state))} за удар. Корон: ${state.bossKills} (+${formatPercent(bossMultiplier(state) - 1)} к доходу).`
       : `Боевой отряд не собран: собери его в «Команде», во вкладке «Активности». Корон: ${state.bossKills} (+${formatPercent(bossMultiplier(state) - 1)} к доходу).`);
 
+    renderUpgradeModes();
     renderLooks(state);
     const found = Object.keys(state.team).length;
     setText($('#found'), `${found} из ${CHARACTERS.length}`);
@@ -254,5 +275,6 @@ export function createPanel({ getBanner, onPull, onTokens, onUpgrade, onSigil, o
     renderAffordable(state);
   }
 
-  return { render, renderAffordable, renderClock };
+  // Обучение открывает плашку улучшений позже первого показа: сверяем видимость списков на каждом тике.
+  return { render, renderAffordable, renderClock, syncModes: renderUpgradeModes };
 }
