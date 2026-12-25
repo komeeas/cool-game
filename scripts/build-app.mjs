@@ -2,7 +2,7 @@
 // Запуск: npm run build:app, дальше: npx cap sync android
 import { execFileSync } from 'node:child_process';
 import { cp, readFile, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { build } from 'esbuild';
 import { root } from './site.js';
 
@@ -10,7 +10,15 @@ execFileSync(process.execPath, [join(root, 'scripts/build.js')], { stdio: 'inher
 
 const out = join(root, 'dist-app');
 await rm(out, { recursive: true, force: true });
-await cp(join(root, 'dist'), out, { recursive: true });
+const distDir = join(root, 'dist');
+await cp(distDir, out, {
+  recursive: true,
+  // Снимки для ВКонтакте и материалы магазинов в приложение не нужны: только сама игра.
+  filter: (src) => {
+    const [head] = relative(distDir, src).split(sep);
+    return !(/^vk-\d+\.\d+$/.test(head) || head === 'store');
+  },
+});
 
 await build({
   entryPoints: [join(root, 'src/native-app.js')],
