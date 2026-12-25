@@ -2,7 +2,7 @@ import {
   buyUpgrade, clickCoin, collectOffline, createState, priceFactor, pull, pullPrice, pullWithTokens,
 } from './game.js';
 import { isNight } from './abilities.js';
-import { EVENTS } from './config.js';
+import { COMBO, EVENTS } from './config.js';
 import { bannerAt } from './banners.js';
 import { catchEvent, play } from './events.js';
 import { claimDay, pendingDays, visit } from './daily.js';
@@ -78,8 +78,9 @@ function save() {
 const stage = createStage({
   onClick() {
     const click = clickCoin(state);
-    sound.coin(click.big);
-    window.KapsulmonNative?.tap();
+    sound.coin(click.big || click.combo >= 25);
+    if ([COMBO.start, 25, 50, 100].includes(click.combo)) window.KapsulmonNative?.thump();
+    else window.KapsulmonNative?.tap();
     renderTick();
     return click;
   },
@@ -316,8 +317,15 @@ function tick() {
     state.effects = {};
     offline();
   } else {
+    const bossLevel = state.boss.level;
     const hits = play(state, timers, seconds);
     if (hits.length && !reveal.isOpen()) stage.showHits(hits);
+    if (state.boss.level > bossLevel) {
+      // Страж повержен: награда уже в состоянии, сохраняем срочно, чтобы не потерять.
+      sound.reward();
+      window.KapsulmonNative?.thump();
+      save();
+    }
     if (!ads.isWatching()) events.tick(state, seconds); // за рекламой событие не поймать
   }
   lastTick = now;

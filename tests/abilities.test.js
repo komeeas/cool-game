@@ -80,8 +80,9 @@ test('начисленное совпадает со средним доходо
   const s = withTeam(...CHARACTERS.map((c) => c.id));
   let i = 0;
   const seconds = 36000;
+  const income = teamIncome(s);
   advance(s, {}, seconds, () => (i++ % 10) / 10);
-  assert.ok(Math.abs(s.coins / seconds / teamIncome(s) - 1) < 0.001);
+  assert.ok(Math.abs(s.coins / seconds / income - 1) < 0.001);
 });
 
 test('Лягушка усиливает клик, Осьминог каждый восьмой', () => {

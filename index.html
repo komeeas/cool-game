@@ -58,6 +58,19 @@
         <div id="events"></div>
         <p class="sr-only" id="event-live" aria-live="polite"></p>
       </div>
+      <div class="combo" id="combo" hidden>
+        <span id="combo-text"></span>
+        <span class="combo-track"><i id="combo-fill"></i></span>
+      </div>
+      <section class="boss" id="boss" data-open="boss" aria-label="Страж монеты">
+        <img id="boss-img" src="assets/bosses/king.webp" alt="" width="152" height="152">
+        <div class="boss-main">
+          <p class="boss-title" id="boss-name">Страж</p>
+          <div class="boss-hp" role="progressbar" aria-label="Здоровье стража" aria-valuemin="0" aria-valuemax="100"><i id="boss-fill"></i></div>
+          <p class="boss-meta"><span id="boss-hp"></span><span id="boss-reward"></span><span id="boss-crowns"></span></p>
+          <p class="boss-last" id="boss-last" role="status"></p>
+        </div>
+      </section>
       <div class="stage-sound">
         <button type="button" id="mute" class="icon-button" data-sound="muted" aria-pressed="false">
           <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

@@ -17,7 +17,7 @@ const seq = (...values) => { let i = 0; return () => values[i++ % values.length]
 
 test('клик даёт 1 монету без команды и больше с командой', () => {
   const s = createState(0);
-  assert.deepEqual(clickCoin(s), { value: 1, big: false });
+  assert.deepEqual(clickCoin(s), { value: 1, big: false, combo: 1, mult: 1 });
   assert.equal(s.coins, 1);
   s.team.dragon = 1;
   assert.equal(playerClickValue(s), Math.floor(1 + characterIncome(s, 'dragon') * 0.1));
@@ -157,8 +157,9 @@ test('персонажи кликают с заданным интервалом
 test('офлайн-доход: половина, не больше 8 часов, без начисления при переводе часов назад', () => {
   const s = createState(0);
   s.team.hamster = 1;
+  const income = teamIncome(s);
   const { amount } = collectOffline(s, 100 * 3600 * 1000);
-  assert.equal(amount, teamIncome(s) * OFFLINE.maxSeconds * OFFLINE.rate);
+  assert.equal(amount, income * OFFLINE.maxSeconds * OFFLINE.rate);
   assert.equal(collectOffline(s, 0).amount, 0);
 });
 

@@ -1,6 +1,6 @@
 // Правила игры без DOM: всё можно проверить тестами и прогнать в симуляции.
 import {
-  ACHIEVEMENT_INCOME, ACHIEVEMENTS, AD, BANNER, CHARACTERS, CLICK_TEAM_SHARE, ECONOMY, EVENTS, GUIDE, LEGACY_ECONOMY, LOOKS, LEVEL_MILESTONES, OFFLINE,
+  ACHIEVEMENT_INCOME, ACHIEVEMENTS, AD, BANNER, CHARACTERS, CLICK_TEAM_SHARE, COMBO, ECONOMY, EVENTS, GUIDE, LEGACY_ECONOMY, LOOKS, LEVEL_MILESTONES, OFFLINE,
   ORDERS, PITY_RANK, PRESTIGE,
   PULL_PRICE, RANKS, RARE_RANK, UPGRADES,
 } from './config.js';
@@ -8,6 +8,7 @@ import {
   bigClickPower, bonusCapsule, capsulePriceFactor, critAverage, fusionBonus, hitBoost, intervalFactor, luckBonus,
   offlineRate, playerClickBoost, rollCrits, stashOf, upgradePriceFactor,
 } from './abilities.js';
+import { bossMultiplier, damageBoss, freshBoss, restoreBoss } from './bosses.js';
 import { restoreForever } from './forever.js';
 import { PROMO_CODES, promoHash } from './promo.js';
 import { activeTeam, arrive, findsMultiplier, restoreTrips } from './trips.js';
@@ -22,7 +23,7 @@ const rareIndex = rankIndex[RARE_RANK];
 const bannerIndex = rankIndex.SS;
 
 /** Счётчики за всё время; по ним считаются задания. */
-const STATS = ['clicks', 'capsules', 'dupes', 'rare', 'upgrades', 'earned', 'events', 'trips'];
+const STATS = ['clicks', 'capsules', 'dupes', 'rare', 'upgrades', 'earned', 'events', 'trips', 'combo'];
 
 export function createState(now = Date.now()) {
   return {
@@ -57,6 +58,10 @@ export function createState(now = Date.now()) {
     trips: {}, // походы: id маршрута -> { party, endsAt, home }; home — отряд уже не занят
     finds: {}, // находки из походов
     promoUsed: {}, // отпечатки использованных промокодов: второй раз код не сработает
+    boss: freshBoss(), // текущий страж монеты: уровень и оставшееся здоровье
+    bossKills: 0, // сколько стражей повержено за всё время; каждый даёт +1% к доходу
+    combo: 0, // серия быстрых кликов игрока подряд, растёт множитель клика
+    comboAt: 0, // когда был последний клик игрока, от него считается комбо
     guide: {}, // прочитанные подсказки обучения
     achievements: Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, 0])), // полученных ступеней
     stats: Object.fromEntries(STATS.map((key) => [key, 0])),
@@ -94,6 +99,12 @@ export function restoreState(raw, now = Date.now()) {
   }
   restoreForever(state, raw);
   restoreTrips(state, raw);
+  restoreBoss(state, raw);
+  // Комбо живёт только пока клики идут плотно: после паузы серия начинается заново.
+  if (Number.isFinite(raw.comboAt) && now - raw.comboAt <= COMBO.windowMs) {
+    state.combo = Math.min(COMBO.max, Math.floor(num(raw.combo)));
+    state.comboAt = raw.comboAt;
+  }
   // Помним только отпечатки известных кодов: так сохранение не разрастается от чужих записей.
   if (raw.promoUsed && typeof raw.promoUsed === 'object') {
     state.promoUsed = Object.fromEntries(
@@ -196,7 +207,7 @@ export const withoutBoosts = (state) => ({ ...state, effects: {}, adBoost: 0 });
 /** Сколько монет персонаж из команды приносит за один свой клик. */
 export const clickPower = (state, id) => (
   characterById[id].power * levelMultiplier(state.team[id])
-    * ingotMultiplier(state.ingots) * achievementMultiplier(state) * findsMultiplier(state) * hitBoost(state, id)
+    * ingotMultiplier(state.ingots) * achievementMultiplier(state) * findsMultiplier(state) * hitBoost(state, id) * bossMultiplier(state)
     * eventPower(state, 'gold', 'income') * (state.adBoost > 0 ? AD.income : 1)
 );
 
@@ -226,13 +237,36 @@ export const playerClickValue = (state) => (
   Math.floor((1 + teamIncome(state) * CLICK_TEAM_SHARE) * playerClickBoost(state) * eventPower(state, 'energy', 'click'))
 );
 
-/** Возвращает { value, big }: big — усиленный клик. */
-export function clickCoin(state) {
+/** Множитель ручного клика от комбо: первые клики без изменений, дальше растёт до ×3. */
+export const comboMultiplier = (combo) => (
+  1 + Math.max(0, Math.min(COMBO.max, combo) - (COMBO.start - 1)) * COMBO.per
+);
+
+/** Что показать игроку про комбо сейчас: серия, множитель и сколько миллисекунд ещё осталось её держать. */
+export function comboState(state, now = Date.now()) {
+  const leftMs = state.comboAt ? COMBO.windowMs - (now - state.comboAt) : 0;
+  if (leftMs <= 0 || state.combo < 1) return { count: 0, mult: 1, leftMs: 0 };
+  return { count: state.combo, mult: comboMultiplier(state.combo), leftMs: Math.min(COMBO.windowMs, leftMs) };
+}
+
+/** Возвращает { value, big, combo, mult }: big — усиленный клик Лягушки, combo и mult — серия быстрых кликов. */
+export function clickCoin(state, now = Date.now()) {
   state.stats.clicks += 1;
+  const gap = state.comboAt ? now - state.comboAt : Infinity;
+  if (gap <= COMBO.windowMs) {
+    // Щелчки быстрее minInterval серию не растят: комбо зарабатывается живой рукой, а не автокликером.
+    if (gap >= COMBO.minIntervalMs) state.combo = Math.min(COMBO.max, state.combo + 1);
+  } else {
+    state.combo = 1;
+  }
+  state.comboAt = now;
+  state.stats.combo = Math.max(state.stats.combo, state.combo);
   const power = bigClickPower(state, state.stats.clicks);
-  const value = playerClickValue(state) * power;
+  const mult = comboMultiplier(state.combo);
+  const value = Math.floor(playerClickValue(state) * power * mult);
   earn(state, value);
-  return { value, big: power > 1 };
+  damageBoss(state, value);
+  return { value, big: power > 1, combo: state.combo, mult };
 }
 
 /**
@@ -264,6 +298,8 @@ export function advance(state, timers, seconds, rng = Math.random) {
       hits.push({ id: 'hamster', count: 0, amount, big: true });
     }
   }
+  // Страж получает урон ровно на то, что команда заработала за эти секунды.
+  damageBoss(state, hits.reduce((sum, hit) => sum + hit.amount, 0));
   return hits;
 }
 
@@ -291,6 +327,7 @@ export function collectOffline(state, now = Date.now()) {
   arrive(state, now);
   const amount = Math.floor(total + 1e-6);
   earn(state, amount);
+  damageBoss(state, amount);
   return { seconds, amount };
 }
 
