@@ -363,6 +363,17 @@ $('#transfer').addEventListener('click', () => showTransfer({
   },
 }));
 
+$('#promo').addEventListener('click', () => showPromo({
+  onRedeem(code) {
+    const result = redeemPromo(state, code);
+    if (result.error) return result;
+    sound.reward();
+    save();
+    renderAll();
+    return result;
+  },
+}));
+
 function stop(where) {
   active = false;
   setMusic(false);

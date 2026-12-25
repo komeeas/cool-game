@@ -243,6 +243,50 @@ export function showTransfer({ getState, getCode, readCode, onLoad }) {
   });
 }
 
+const PROMO_ERRORS = {
+  empty: 'Сначала введи код.',
+  unknown: 'Такого промокода нет. Проверь буквы и цифры.',
+  used: 'Этот код на этом устройстве уже использован.',
+};
+
+function promoText(reward) {
+  const parts = [];
+  if (reward.coins) parts.push(`+${formatNumber(reward.coins)} монет`);
+  if (reward.tokens) parts.push(`+${reward.tokens} ${plural(reward.tokens, 'жетон', 'жетона', 'жетонов')}`);
+  if (reward.ingots) parts.push(`+${reward.ingots} ${plural(reward.ingots, 'слиток', 'слитка', 'слитков')}`);
+  return parts.join(' и ');
+}
+
+/** onRedeem(code) возвращает { reward } или { error } (ключ из PROMO_ERRORS). */
+export function showPromo({ onRedeem }) {
+  show(`
+    <div class="transfer">
+      <h2>Промокод</h2>
+      <p>Введи код, который получил от разработчика или из группы игры, и получишь бонус. Один код работает один раз.</p>
+      <textarea id="promo-in" rows="1" placeholder="KAPSA-…"
+        aria-label="Промокод" aria-describedby="promo-error" spellcheck="false"
+        autocapitalize="characters" autocomplete="off"></textarea>
+      <p class="error" id="promo-error" role="alert" hidden></p>
+      <button type="button" class="main-button" id="promo-go" autofocus>Получить бонус</button>
+      <button type="button" class="text-button" data-close>Закрыть</button>
+    </div>`);
+  const input = $('#promo-in');
+  const setError = (error) => {
+    $('#promo-error').hidden = !error;
+    $('#promo-error').textContent = error ? PROMO_ERRORS[error] : '';
+    input.setAttribute('aria-invalid', String(Boolean(error)));
+  };
+  input.addEventListener('input', () => setError(null));
+  $('#promo-go').addEventListener('click', () => {
+    const result = onRedeem(input.value);
+    if (result.error) { setError(result.error); input.focus(); return; }
+    show(`
+      <h2>Бонус получен</h2>
+      <p>${promoText(result.reward)}. Приятной игры!</p>
+      <button type="button" class="main-button" data-close autofocus>Продолжить</button>`);
+  });
+}
+
 function confirmLoad(current, loaded, onConfirm) {
   const row = (title, value) => `<tr><th scope="row">${title}</th><td>${value(current)}</td><td>${value(loaded)}</td></tr>`;
   const saved = new Date(loaded.lastSeen).toLocaleString('ru', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });

@@ -9,6 +9,7 @@ import {
   offlineRate, playerClickBoost, rollCrits, stashOf, upgradePriceFactor,
 } from './abilities.js';
 import { restoreForever } from './forever.js';
+import { PROMO_CODES, promoHash } from './promo.js';
 import { activeTeam, arrive, findsMultiplier, restoreTrips } from './trips.js';
 
 export const SAVE_VERSION = 1;
@@ -55,6 +56,7 @@ export function createState(now = Date.now()) {
     worn: {}, // id персонажа -> надетый облик
     trips: {}, // походы: id маршрута -> { party, endsAt, home }; home — отряд уже не занят
     finds: {}, // находки из походов
+    promoUsed: {}, // отпечатки использованных промокодов: второй раз код не сработает
     guide: {}, // прочитанные подсказки обучения
     achievements: Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, 0])), // полученных ступеней
     stats: Object.fromEntries(STATS.map((key) => [key, 0])),
@@ -92,6 +94,12 @@ export function restoreState(raw, now = Date.now()) {
   }
   restoreForever(state, raw);
   restoreTrips(state, raw);
+  // Помним только отпечатки известных кодов: так сохранение не разрастается от чужих записей.
+  if (raw.promoUsed && typeof raw.promoUsed === 'object') {
+    state.promoUsed = Object.fromEntries(
+      Object.keys(raw.promoUsed).filter((hash) => PROMO_CODES[hash]).map((hash) => [hash, 1]),
+    );
+  }
   // Обучения раньше не было: кто уже играл, тому открыто всё, кроме strict, и подсказки не нужны.
   for (const { id, strict } of GUIDE) if (raw.guide ? raw.guide[id] === true : !strict) state.guide[id] = true;
   for (const u of UPGRADES) state.upgrades[u.id] = Math.min(u.max, Math.floor(num(raw.upgrades?.[u.id])));
@@ -147,6 +155,23 @@ export function earn(state, amount) {
   state.coins += amount;
   state.earned += amount;
   state.stats.earned += amount;
+}
+
+/**
+ * Вводит промокод владельца игры. Успех: { reward }. Иначе { error }: 'empty' — пусто,
+ * 'unknown' — такого кода нет, 'used' — на этом сохранении уже был использован.
+ */
+export function redeemPromo(state, code, codes = PROMO_CODES) {
+  const hash = promoHash(code);
+  if (!hash) return { error: 'empty' };
+  const reward = codes[hash];
+  if (!reward) return { error: 'unknown' };
+  if (state.promoUsed[hash]) return { error: 'used' };
+  state.promoUsed[hash] = 1;
+  if (reward.coins) earn(state, reward.coins);
+  if (reward.tokens) state.tokens += reward.tokens;
+  if (reward.ingots) state.ingots += reward.ingots;
+  return { reward };
 }
 
 /** Постоянный множитель дохода от слитков. */
