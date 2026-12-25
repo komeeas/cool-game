@@ -166,6 +166,7 @@ export const GUIDE = [
   { id: 'daily', stat: 'capsules', from: 8 },
   { id: 'banner', stat: 'capsules', from: 12 },
   { id: 'looks', stat: 'capsules', from: 20 },
+  { id: 'boss', stat: 'capsules', from: 25 },
   { id: 'forge', stat: 'earned', from: 1e6 },
   { id: 'keep', stat: 'ingots', from: 1, strict: true },
   { id: 'trips', stat: 'forever', from: 3, strict: true },
@@ -224,6 +225,21 @@ export const TRIPS = [
 ];
 export const PARTY_SIZE = 3;
 /** Сила отряда: очки за ранг, на родном маршруте в suited раз больше. С full очков добыча наибольшая. */
+/**
+ * Стражи монеты (боссы). Идут по кругу, здоровье растёт с уровнем.
+ * Урон стражу наносят монеты, заработанные командой, и клики игрока; офлайн тоже бьёт, но вдвое (как доход).
+ * За победу дают жетоны и фрагменты, а каждая победа навсегда прибавляет crownIncome к доходу (до crownCap побед).
+ */
+export const BOSS = { baseHp: 8000, growth: 1.6, crownIncome: 0.005, crownCap: 100, tokenCap: 2, fragmentCap: 3 };
+export const BOSSES = [
+  { id: 'king', name: 'Король Монет' },
+  { id: 'piggy', name: 'Мадам Копилка' },
+  { id: 'dragon', name: 'Дракон-Скупердяй' },
+];
+
+/** Комбо ручных кликов: серия без пауз длиннее windowMs растит множитель клика до ×3 на сотом ударе. */
+export const COMBO = { windowMs: 1600, max: 100, start: 10, per: 0.0035 };
+
 export const TRIP_POWER = { ranks: { F: 1, E: 2, D: 3, C: 4, B: 6, A: 8, S: 10, SS: 12, [SPECIAL_RANK]: 10 }, suited: 2, full: 36 };
 /** Каждая находка навсегда даёт столько к доходу. Прибавки складываются. */
 export const FIND_INCOME = 0.03;
@@ -267,6 +283,8 @@ export const ACHIEVEMENTS = [
   { id: 'upgrades', tiers: [[10, 1], [30, 2], [80, 3], [200, 5]] },
   { id: 'events', tiers: [[5, 1], [25, 2], [100, 4], [300, 8]] },
   { id: 'trips', tiers: [[1, 1], [5, 2], [20, 4], [60, 8]] },
+  { id: 'bosses', tiers: [[1, 1], [5, 2], [15, 3], [40, 5], [100, 8]] },
+  { id: 'combo', tiers: [[25, 1], [50, 2], [100, 4]] },
   { id: 'remelts', tiers: [[1, 3], [3, 4], [5, 5], [10, 10]] },
 ];
 /** Каждая полученная ступень навсегда даёт столько к доходу. Прибавки складываются. */

@@ -71,7 +71,7 @@ button:disabled { cursor: default; }
 
 .score { padding-right: 62px; }
 .stage-buttons { position: absolute; top: 0; right: 0; display: grid; gap: 10px; }
-.stage-sound { position: absolute; z-index: 2; right: 28px; bottom: 24px; left: 28px; display: flex; justify-content: space-between; pointer-events: none; }
+.stage-sound { display: flex; justify-content: space-between; margin-top: 10px; pointer-events: none; }
 .stage-sound button { pointer-events: auto; }
 .icon-button { position: relative; flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--blue-deep); color: #fff; }
 .icon-button[aria-pressed=false] .off, .icon-button[aria-pressed=true] .on { display: none; }
@@ -131,6 +131,24 @@ body:has(dialog[open]) :is(.visitor, .visitor img) { animation-play-state: pause
 .hint { position: absolute; left: 50%; top: 78%; translate: -50% 0; width: 62%; line-height: 1.3; text-align: center; color: #fff; font-weight: 600; text-wrap: balance; }
 
 /* ---------- Панель ---------- */
+/* Страж монеты и комбо кликов */
+.boss { display: flex; gap: 14px; align-items: center; margin: 6px 16px 0; padding: 10px 16px 10px 10px; background: #fff; border-radius: 20px; }
+.boss[hidden], .combo[hidden] { display: none; }
+.boss img { width: 72px; height: 72px; object-fit: contain; flex: none; }
+.boss-main { flex: 1; min-width: 0; }
+.boss-title { font: 400 17px/1.15 var(--display); color: var(--ink); }
+.boss-hp { height: 12px; margin: 7px 0 6px; background: var(--soft); border-radius: 99px; overflow: hidden; }
+.boss-hp i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ff5d5d, #ffb03a); border-radius: 99px; transition: width .25s linear; }
+.boss-meta { display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--muted); font-size: 14px; }
+.boss-last { min-height: 1.2em; margin-top: 2px; color: #b57800; font-size: 14px; }
+@keyframes bossDown { 0% { transform: scale(1); } 35% { transform: scale(1.035) rotate(-.6deg); } 100% { transform: none; } }
+.boss.boss-down { animation: bossDown .6s ease-out; }
+.boss.boss-down img { animation: bossDown .6s ease-out; }
+.combo { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 34px; justify-content: flex-end; margin-top: 6px; color: #fff; font: 400 15px/1 var(--display); text-shadow: 0 1px 3px rgb(20 40 120 / .55); }
+.combo-track { width: 150px; height: 6px; background: rgb(255 255 255 / .35); border-radius: 99px; overflow: hidden; }
+.combo-track i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ffe58a, #ffb03a); border-radius: 99px; }
+@media (prefers-reduced-motion: reduce) { .boss.boss-down, .boss.boss-down img { animation: none; } }
+
 .panel { position: relative; z-index: 1; display: flex; flex-direction: column; min-height: 0; margin: 16px 16px 16px 0; background: #fff; border-radius: 28px; overflow: hidden; overflow: clip; }
 .tabs { display: flex; gap: 4px; padding: 14px 14px 0; }
 .tabs button { position: relative; flex: 1 0 auto; min-height: 48px; padding: 0 8px; border-radius: 16px; font: 400 16px/1 var(--display); white-space: nowrap; color: var(--muted); }
