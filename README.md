@@ -146,3 +146,15 @@ Pages (`.github/workflows/pages.yml`). Один раз нужно включит
 Баннеры лежат в `BANNERS` там же. Чтобы добавить баннер, допиши строку с новым SS и цвета
 `.banner[data-banner=<id>]` в `styles.css`. Новая строка сдвигает круг, поэтому заодно поменяй
 `BANNER.start` на понедельник, с которого начнётся первый баннер списка.
+
+## Android-версия (RuStore)
+
+В папке `android/` лежит Android-проект (Capacitor): та же веб-игра в нативной оболочке,
+пакет `com.komeeas.kapsulmon`, минимум Android 8.0. Сборка: `npm run android:sync`, затем в
+`android/` `./gradlew assembleDebug assembleRelease bundleRelease`. В облаке то же самое делает
+workflow `.github/workflows/android.yml` (вкладка Actions → Android), артефакты — APK для проверки
+и подписанный AAB для магазина. Нативные функции (вибрация, уведомление о возвращении из похода,
+заставка) подключает `src/native-app.js` — он собирается отдельным файлом только для приложения
+(`scripts/build-app.mjs`), в веб-версии его нет.
+
+Материалы карточки RuStore и пошаговая инструкция по публикации — в `store/rustore/texts.md`.

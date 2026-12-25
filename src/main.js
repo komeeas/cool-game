@@ -79,6 +79,7 @@ const stage = createStage({
   onClick() {
     const click = clickCoin(state);
     sound.coin(click.big);
+    window.KapsulmonNative?.tap();
     renderTick();
     return click;
   },
@@ -130,13 +131,23 @@ const tripDone = (result, play) => {
   renderAll();
   return result;
 };
+// В Android-версии ближайшее возвращение из похода ставим напоминалкой на телефоне.
+function scheduleTripAlerts() {
+  const native = window.KapsulmonNative;
+  if (!native) return;
+  const going = Object.values(state.trips).filter((t) => !t.home && t.endsAt > Date.now());
+  if (going.length) native.notifyTrip(Math.min(...going.map((t) => t.endsAt)));
+  else native.cancelTrip();
+}
+const withAlerts = (result) => { if (result) scheduleTripAlerts(); return result; };
 const trips = createTrips({
   getState: () => state,
-  onStart: (id, party) => tripDone(startTrip(state, id, party), sound.buy),
-  onClaim: (id) => tripDone(claimTrip(state, id), sound.reward),
-  onRecall: (id) => tripDone(recallTrip(state, id), sound.buy),
+  onStart: (id, party) => withAlerts(tripDone(startTrip(state, id, party), sound.buy)),
+  onClaim: (id) => withAlerts(tripDone(claimTrip(state, id), sound.reward)),
+  onRecall: (id) => withAlerts(tripDone(recallTrip(state, id), sound.buy)),
   onPick: openCharacter,
 });
+scheduleTripAlerts(); // поход, начатый в прошлый заход, тоже должен напомнить о себе
 
 const reveal = createReveal();
 
