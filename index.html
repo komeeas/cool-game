@@ -49,6 +49,7 @@
       </header>
       <div class="arena-box">
         <div class="arena" id="arena">
+          <span class="coin-ring" id="coin-ring" aria-hidden="true"></span>
           <button type="button" class="coin" id="coin" aria-label="Кликнуть по монете"><img src="assets/coin.webp" alt="" draggable="false"></button>
           <div id="team"></div>
           <div id="floats" aria-hidden="true"></div>
@@ -57,6 +58,19 @@
         </div>
         <div id="events"></div>
         <p class="sr-only" id="event-live" aria-live="polite"></p>
+
+        <div class="stage-sound">
+          <button type="button" id="mute" class="icon-button" data-sound="muted" aria-pressed="false">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z" fill="currentColor"/><path class="on" d="M16 9a4.2 4.2 0 0 1 0 6M18.8 6.2a8.2 8.2 0 0 1 0 11.6"/><path class="off" d="m16.5 9.5 5 5m0-5-5 5"/>
+            </svg>
+          </button>
+          <button type="button" id="music" class="icon-button" data-sound="music" aria-pressed="false">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 17.500V5.500l10-2v12"/><circle cx="6.500" cy="17.500" r="2.500" fill="currentColor"/><circle cx="16.500" cy="15.500" r="2.500" fill="currentColor"/><path class="off" d="M3.500 3.500l17 17"/>
+            </svg>
+          </button>
+        </div>
       </div>
       <div class="combo" id="combo" hidden>
         <span id="combo-text"></span>
@@ -71,18 +85,6 @@
           <p class="boss-last" id="boss-last" role="status"></p>
         </div>
       </section>
-      <div class="stage-sound">
-        <button type="button" id="mute" class="icon-button" data-sound="muted" aria-pressed="false">
-          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z" fill="currentColor"/><path class="on" d="M16 9a4.2 4.2 0 0 1 0 6M18.8 6.2a8.2 8.2 0 0 1 0 11.6"/><path class="off" d="m16.5 9.5 5 5m0-5-5 5"/>
-          </svg>
-        </button>
-        <button type="button" id="music" class="icon-button" data-sound="music" aria-pressed="false">
-          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M9 17.500V5.500l10-2v12"/><circle cx="6.500" cy="17.500" r="2.500" fill="currentColor"/><circle cx="16.500" cy="15.500" r="2.500" fill="currentColor"/><path class="off" d="M3.500 3.500l17 17"/>
-          </svg>
-        </button>
-      </div>
     </section>
 
     <section class="panel" aria-label="Гача и коллекция">
