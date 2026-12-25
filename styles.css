@@ -71,7 +71,9 @@ button:disabled { cursor: default; }
 
 .score { padding-right: 62px; }
 .stage-buttons { position: absolute; top: 0; right: 0; display: grid; gap: 10px; }
-.stage-sound { display: flex; justify-content: space-between; margin-top: 10px; pointer-events: none; }
+/* Кнопки звука — в углах арены поверх фона, а не отдельной строкой:
+   на телефоне волна звука не крадёт высоту у монетки. */
+.stage-sound { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; pointer-events: none; }
 .stage-sound button { pointer-events: auto; }
 .icon-button { position: relative; flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--blue-deep); color: #fff; }
 .icon-button[aria-pressed=false] .off, .icon-button[aria-pressed=true] .on { display: none; }
@@ -110,9 +112,9 @@ body:has(dialog[open]) :is(.visitor, .visitor img) { animation-play-state: pause
 #effects [data-event=gold]::before { background: var(--gold); }
 #effects [data-event=energy]::before { background: #ff9cca; }
 
-.coin { position: absolute; inset: 25%; border-radius: 50%; }
-.coin img { width: 100%; height: 100%; pointer-events: none; transition: scale .15s; }
-@media (hover: hover) { .coin:hover img { scale: 1.02; } }
+.coin { position: absolute; inset: 25%; border-radius: 50%; box-shadow: 0 0 calc(var(--combo, 0) * 26px) rgb(255 176 0 / calc(var(--combo, 0) * .85)); transition: box-shadow .25s ease-out; }
+.coin-ring { position: absolute; inset: 23%; border-radius: 50%; border: 3px solid rgb(255 196 64 / .9); opacity: 0; pointer-events: none; }
+.coin img { width: 100%; height: 100%; pointer-events: none; }
 
 .pin { position: absolute; width: var(--pin); aspect-ratio: 1; translate: -50% -50%; border-radius: 30%; transition: left .5s, top .5s, width .5s; animation: pop .45s var(--pop) backwards; }
 .pin img { width: 100%; height: 100%; }
@@ -133,7 +135,10 @@ body:has(dialog[open]) :is(.visitor, .visitor img) { animation-play-state: pause
 /* ---------- Панель ---------- */
 /* Страж монеты и комбо кликов */
 .boss { display: flex; gap: 14px; align-items: center; margin: 6px 16px 0; padding: 10px 16px 10px 10px; background: #fff; border-radius: 20px; }
-.boss[hidden], .combo[hidden] { display: none; }
+.boss[hidden] { display: none; }
+/* Комбо держит высоту и в покое (visibility, не display): арена не сжимается,
+   когда серия появляется, и монетка не «отъезжает» в момент быстрой игры. */
+.combo[hidden] { display: flex !important; visibility: hidden; }
 .boss img { width: 72px; height: 72px; object-fit: contain; flex: none; }
 .boss-main { flex: 1; min-width: 0; }
 .boss-title { font: 400 17px/1.15 var(--display); color: var(--ink); }
@@ -144,7 +149,7 @@ body:has(dialog[open]) :is(.visitor, .visitor img) { animation-play-state: pause
 @keyframes bossDown { 0% { transform: scale(1); } 35% { transform: scale(1.035) rotate(-.6deg); } 100% { transform: none; } }
 .boss.boss-down { animation: bossDown .6s ease-out; }
 .boss.boss-down img { animation: bossDown .6s ease-out; }
-.combo { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 34px; justify-content: flex-end; margin-top: 6px; color: #fff; font: 400 15px/1 var(--display); text-shadow: 0 1px 3px rgb(20 40 120 / .55); }
+.combo { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 28px; justify-content: flex-end; margin-top: 6px; color: #fff; font: 400 15px/1 var(--display); text-shadow: 0 1px 3px rgb(20 40 120 / .55); }
 .combo-track { width: 150px; height: 6px; background: rgb(255 255 255 / .35); border-radius: 99px; overflow: hidden; }
 .combo-track i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ffe58a, #ffb03a); border-radius: 99px; }
 @media (prefers-reduced-motion: reduce) { .boss.boss-down, .boss.boss-down img { animation: none; } }
@@ -525,6 +530,13 @@ dialog { border: 0; padding: 0; color: var(--ink); }
   .stage-buttons { gap: 6px; }
   :is(.stage-buttons, .stage-sound) .icon-button { width: 44px; height: 44px; }
   .stage-sound { right: 14px; bottom: 10px; left: 14px; }
+  /* Стражу на телефоне — тонкая плашка: монетка важнее места под карточкой. */
+  .boss { gap: 8px; margin: 6px 12px 0; padding: 6px 10px; border-radius: 16px; }
+  .boss img { width: 44px; height: 44px; }
+  .boss-title { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .boss-hp { height: 8px; margin: 4px 0 3px; }
+  .boss-meta { font-size: 12px; line-height: 1.3; gap: 1px 8px; }
+  .boss-last { font-size: 12px; line-height: 1.3; min-height: 1.3em; margin-top: 1px; }
   .rates { margin-top: 4px; font-size: 15px; }
   .panel { margin: 0; border-radius: 26px 26px 0 0; min-height: 50dvh; padding-bottom: var(--bottom); }
   .tabs { gap: 0; padding-inline: 8px; }

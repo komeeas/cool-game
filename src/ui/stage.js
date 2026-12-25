@@ -26,6 +26,7 @@ export function createStage({ onClick, onPick }) {
   const comboEl = $('#combo');
   const comboText = $('#combo-text');
   const comboFill = $('#combo-fill');
+  const ring = $('#coin-ring');
   let bossSeenLevel = 0;
 
   function float(text, x, y, kind = '') {
@@ -40,18 +41,25 @@ export function createStage({ onClick, onPick }) {
   }
 
   function hitCoin(event) {
-    const { value, big, mult } = onClick();
+    const { value, big, combo, mult } = onClick();
     const box = arena.getBoundingClientRect();
     const byPointer = event.type === 'pointerdown';
     const x = byPointer ? ((event.clientX - box.left) / box.width) * 100 : 50;
     const y = byPointer ? ((event.clientY - box.top) / box.height) * 100 : 42;
     float(`+${formatNumber(value)}`, x + (Math.random() * 6 - 3), y - 3, big || mult >= 2 ? 'float-own float-big' : 'float-own');
     if (!calmMotion()) {
-      const tilt = Math.max(-1, Math.min(1, (x - 50) / 25)) * 7;
-      coin.firstElementChild.animate(
-        [{ transform: `scale(.93) rotate(${tilt}deg)` }, { transform: 'scale(1.03)', offset: 0.6 }, { transform: 'none' }],
-        { duration: 200, easing: 'ease-out' },
+      // Монетка не прыгает и не отдаляется: от неё расходится золотое кольцо,
+      // а на отметках серии вспыхивает сам индикатор комбо.
+      ring.animate(
+        [{ transform: 'scale(.92)', opacity: .85 }, { transform: 'scale(1.3)', opacity: 0 }],
+        { duration: combo >= 25 ? 420 : 300, easing: 'ease-out' },
       );
+      if ([COMBO.start, 25, 50, 100].includes(combo)) {
+        comboEl.animate(
+          [{ transform: 'scale(1.22)' }, { transform: 'none' }],
+          { duration: 260, easing: 'ease-out' },
+        );
+      }
     }
   }
 
@@ -93,12 +101,14 @@ export function createStage({ onClick, onPick }) {
       setText(bossRewardEl, `Награда: ${reward.tokens} ${plural(reward.tokens, 'жетон', 'жетона', 'жетонов')} · ${reward.fragments} ${plural(reward.fragments, 'фрагмент', 'фрагмента', 'фрагментов')}`);
     }
     bossFill.style.width = `${Math.max(0, Math.min(100, (boss.hp / maxHp) * 100))}%`;
-    setText(bossHp, `${formatNumber(Math.ceil(boss.hp))} из ${formatNumber(maxHp)} здоровья`);
-    setText(bossCrowns, state.bossKills ? `Корон: ${state.bossKills} (+${formatPercent(bossMultiplier(state) - 1)} к доходу)` : '');
+    setText(bossHp, `${formatNumber(Math.ceil(boss.hp))} из ${formatNumber(maxHp)}`);
+    setText(bossCrowns, state.bossKills ? `Корон: ${state.bossKills} (+${formatPercent(bossMultiplier(state) - 1)})` : '');
   }
 
   function renderCombo(state) {
     const { count, mult, leftMs } = comboState(state);
+    // Свечение монеты растёт с серией (см. --combo в styles.css).
+    arena.style.setProperty('--combo', String(count / COMBO.max));
     comboEl.hidden = count < 3 || leftMs <= 0;
     if (comboEl.hidden) return;
     setText(comboText, `Комбо ${count} · клик ×${mult.toFixed(1).replace('.', ',')}`);
