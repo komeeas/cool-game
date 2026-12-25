@@ -60,7 +60,7 @@ jobs:
           code=$?
           tail -n 60 "$RUNNER_TEMP/debug.log"
           exit $code
-      - name: Релиз: APK и AAB
+      - name: "Релиз: APK и AAB"
         id: release
         continue-on-error: true
         working-directory: android
