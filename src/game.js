@@ -2,13 +2,13 @@
 import {
   ACHIEVEMENT_INCOME, ACHIEVEMENTS, AD, BANNER, CHARACTERS, CLICK_TEAM_SHARE, COMBO, ECONOMY, EVENTS, GUIDE, LEGACY_ECONOMY, LOOKS, LEVEL_MILESTONES, OFFLINE,
   ORDERS, PITY_RANK, PRESTIGE,
-  PULL_PRICE, RANKS, RARE_RANK, UPGRADES,
+  PULL_PRICE, RANKS, RARE_RANK, SIGIL_UPGRADES, UPGRADES,
 } from './config.js';
 import {
   bigClickPower, bonusCapsule, capsulePriceFactor, critAverage, fusionBonus, hitBoost, intervalFactor, luckBonus,
   offlineRate, playerClickBoost, rollCrits, stashOf, upgradePriceFactor,
 } from './abilities.js';
-import { bossMultiplier, damageBoss, freshBoss, restoreBoss } from './bosses.js';
+import { bossMultiplier, restoreBoss } from './bosses.js';
 import { restoreForever } from './forever.js';
 import { PROMO_CODES, promoHash } from './promo.js';
 import { activeTeam, arrive, findsMultiplier, restoreTrips } from './trips.js';
@@ -23,7 +23,7 @@ const rareIndex = rankIndex[RARE_RANK];
 const bannerIndex = rankIndex.SS;
 
 /** Счётчики за всё время; по ним считаются задания. */
-const STATS = ['clicks', 'capsules', 'dupes', 'rare', 'upgrades', 'earned', 'events', 'trips', 'combo'];
+const STATS = ['clicks', 'capsules', 'dupes', 'rare', 'upgrades', 'earned', 'events', 'trips', 'combo', 'sigils'];
 
 export function createState(now = Date.now()) {
   return {
@@ -58,8 +58,12 @@ export function createState(now = Date.now()) {
     trips: {}, // походы: id маршрута -> { party, endsAt, home }; home — отряд уже не занят
     finds: {}, // находки из походов
     promoUsed: {}, // отпечатки использованных промокодов: второй раз код не сработает
-    boss: freshBoss(), // текущий страж монеты: уровень и оставшееся здоровье
-    bossKills: 0, // сколько стражей повержено за всё время; каждый даёт +1% к доходу
+    sigils: 0, // печати с боссов: на них покупаются улучшения боевого отряда
+    sigilUpgrades: Object.fromEntries(SIGIL_UPGRADES.map((u) => [u.id, 0])),
+    squad: [], // до пяти персонажей, которых игрок сам выбрал для боёв
+    bossWins: {}, // id босса -> сколько раз повержен
+    bossAt: {}, // id босса -> когда снова готов к бою (мс)
+    bossKills: 0, // сколько боссов повержено за всё время; каждая победа даёт +0,5% к доходу
     combo: 0, // серия быстрых кликов игрока подряд, растёт множитель клика
     comboAt: 0, // когда был последний клик игрока, от него считается комбо
     guide: {}, // прочитанные подсказки обучения
@@ -262,7 +266,6 @@ export function clickCoin(state, now = Date.now()) {
   const mult = comboMultiplier(state.combo);
   const value = Math.floor(playerClickValue(state, mult) * power);
   earn(state, value);
-  damageBoss(state, value);
   return { value, big: power > 1, combo: state.combo, mult };
 }
 
@@ -295,8 +298,6 @@ export function advance(state, timers, seconds, rng = Math.random) {
       hits.push({ id: 'hamster', count: 0, amount, big: true });
     }
   }
-  // Страж получает урон ровно на то, что команда заработала за эти секунды.
-  damageBoss(state, hits.reduce((sum, hit) => sum + hit.amount, 0));
   return hits;
 }
 
@@ -324,7 +325,6 @@ export function collectOffline(state, now = Date.now()) {
   arrive(state, now);
   const amount = Math.floor(total + 1e-6);
   earn(state, amount);
-  damageBoss(state, amount);
   return { seconds, amount };
 }
 

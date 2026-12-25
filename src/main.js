@@ -22,7 +22,10 @@ import {
   confirmRemelt, confirmReset, showAbout, showAdFailed, showAdReward, showCharacter, showDaily, showLoaded, showLooks, showOffline, showPromo, showRemelted, showTabLost, showTransfer,
   whenClosed,
 } from './ui/dialogs.js';
+import { createActivities } from './ui/activities.js';
 import { createAds } from './ui/ads.js';
+import { createBosses } from './ui/bosses.js';
+import { createFight } from './ui/fight.js';
 import { $, pinUrl, setText } from './ui/dom.js';
 import { createEvents } from './ui/events.js';
 import { createForge } from './ui/forge.js';
@@ -33,6 +36,7 @@ import { createQuests } from './ui/quests.js';
 import { createReveal } from './ui/reveal.js';
 import { createStage } from './ui/stage.js';
 import { createTrips } from './ui/trips.js';
+import { autoSquad, buySigilUpgrade, startFight, toggleSquad } from './bosses.js';
 import { improve, keep } from './forever.js';
 import { arrive, claimTrip, recallTrip, startTrip } from './trips.js';
 
@@ -100,6 +104,12 @@ const panel = createPanel({
     save();
     renderAll();
   },
+  onSigil(id) {
+    if (!buySigilUpgrade(state, id)) return;
+    sound.buy();
+    save();
+    renderAll();
+  },
   onPick: openCharacter,
   onLook: openLooks,
 });
@@ -149,6 +159,48 @@ const trips = createTrips({
   onPick: openCharacter,
 });
 scheduleTripAlerts(); // поход, начатый в прошлый заход, тоже должен напомнить о себе
+
+const fight = createFight({
+  getState: () => state,
+  onEnd(ended) {
+    // Бой закончился: награда уже в состоянии, сохраняем сразу.
+    if (ended.won) {
+      sound.reward();
+      window.KapsulmonNative?.thump();
+    }
+    save();
+    renderAll();
+  },
+  onHit(kind) {
+    if (kind === 'tap') sound.coin(false);
+    if (kind === 'win') sound.reward();
+  },
+});
+
+const bosses = createBosses({
+  onToggle(id) {
+    if (!toggleSquad(state, id)) return;
+    sound.buy();
+    save();
+    renderAll();
+  },
+  onAuto() {
+    if (!autoSquad(state)) return;
+    sound.buy();
+    save();
+    renderAll();
+  },
+  onFight(bossId) {
+    if (!fight.open(startFight(state, bossId))) return;
+    sound.buy();
+    window.KapsulmonNative?.tap();
+  },
+  onPick: openCharacter,
+});
+
+const activities = createActivities({
+  onShow() { renderTick(); },
+});
 
 const reveal = createReveal();
 
@@ -279,6 +331,9 @@ function renderTick() {
   quests.render(state);
   ads.render(state);
   trips.render(state);
+  activities.render();
+  bosses.renderHome(state);
+  bosses.render(state);
   forge.render(state);
   reveal.renderAffordable(state);
   guide.render();
@@ -317,15 +372,10 @@ function tick() {
     state.effects = {};
     offline();
   } else {
-    const bossLevel = state.boss.level;
     const hits = play(state, timers, seconds);
     if (hits.length && !reveal.isOpen()) stage.showHits(hits);
-    if (state.boss.level > bossLevel) {
-      // Страж повержен: награда уже в состоянии, сохраняем срочно, чтобы не потерять.
-      sound.reward();
-      window.KapsulmonNative?.thump();
-      save();
-    }
+    fight.tick();
+    // Бой идёт своим ходом: после его конца успеваем сохранить награду до следующего тика.
     if (!ads.isWatching()) events.tick(state, seconds); // за рекламой событие не поймать
   }
   lastTick = now;
@@ -353,6 +403,7 @@ for (const type of ['click', 'keydown']) document.addEventListener(type, () => {
 
 /** Начинает играть с другого состояния. Звук и музыка остаются как были. Возвращает офлайн-доход. */
 function replaceState(next) {
+  fight.abort(); // бой шёл со старой командой
   state = Object.assign(next, { muted: state.muted, music: state.music });
   fillOrders(state);
   visit(state);

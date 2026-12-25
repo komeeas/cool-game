@@ -1,8 +1,7 @@
 // Сцена: монета в центре, команда вокруг неё.
 import { ABILITIES, AD, CHARACTERS, COMBO } from '../config.js';
-import { bossMaxHp, bossMultiplier, bossOf, bossReward } from '../bosses.js';
 import { achievementMultiplier, comboState, ingotMultiplier, playerClickValue, teamIncome } from '../game.js';
-import { formatClock, formatNumber, formatPercent, plural } from '../format.js';
+import { formatClock, formatNumber, formatPercent } from '../format.js';
 import { wornLook } from '../looks.js';
 import { activeTeam } from '../trips.js';
 import { $, calmMotion, pinUrl, setText } from './dom.js';
@@ -16,18 +15,10 @@ export function createStage({ onClick, onPick }) {
   const team = $('#team');
   const floats = $('#floats');
   const pins = new Map();
-  const bossImg = $('#boss-img');
-  const bossName = $('#boss-name');
-  const bossFill = $('#boss-fill');
-  const bossHp = $('#boss-hp');
-  const bossRewardEl = $('#boss-reward');
-  const bossCrowns = $('#boss-crowns');
-  const bossLast = $('#boss-last');
   const comboEl = $('#combo');
   const comboText = $('#combo-text');
   const comboFill = $('#combo-fill');
   const ring = $('#coin-ring');
-  let bossSeenLevel = 0;
 
   function float(text, x, y, kind = '') {
     if (document.hidden || floats.childElementCount >= MAX_FLOATS) return;
@@ -71,39 +62,6 @@ export function createStage({ onClick, onPick }) {
     const pin = e.target.closest('.pin');
     if (pin) onPick(pin.dataset.id);
   });
-
-  function renderBoss(state) {
-    const boss = state.boss;
-    if (!boss) return;
-    const maxHp = bossMaxHp(boss.level);
-    if (boss.level !== bossSeenLevel) {
-      if (bossSeenLevel > 0) {
-        // Страж пал: одной строкой под полосой здоровья, без модальных окон посреди игры.
-        let tokens = 0;
-        let fragments = 0;
-        for (let lvl = bossSeenLevel; lvl < boss.level; lvl += 1) {
-          const reward = bossReward(lvl);
-          tokens += reward.tokens;
-          fragments += reward.fragments;
-        }
-        const fallen = boss.level - bossSeenLevel;
-        const who = fallen === 1 ? `Страж №${bossSeenLevel}` : `${fallen} ${plural(fallen, 'страж', 'стража', 'стражей')}`;
-        setText(bossLast, `${who} повержен${fallen === 1 ? '' : 'ы'}: +${tokens} ${plural(tokens, 'жетон', 'жетона', 'жетонов')}, +${fragments} ${plural(fragments, 'фрагмент', 'фрагмента', 'фрагментов')}.`);
-        const card = $('#boss');
-        card.classList.remove('boss-down');
-        void card.offsetWidth; // перезапуск анимации
-        card.classList.add('boss-down');
-      }
-      bossSeenLevel = boss.level;
-      bossImg.src = `assets/bosses/${bossOf(boss.level).id}.webp`;
-      setText(bossName, `Страж №${boss.level} · ${bossOf(boss.level).name}`);
-      const reward = bossReward(boss.level);
-      setText(bossRewardEl, `Награда: ${reward.tokens} ${plural(reward.tokens, 'жетон', 'жетона', 'жетонов')} · ${reward.fragments} ${plural(reward.fragments, 'фрагмент', 'фрагмента', 'фрагментов')}`);
-    }
-    bossFill.style.width = `${Math.max(0, Math.min(100, (boss.hp / maxHp) * 100))}%`;
-    setText(bossHp, `${formatNumber(Math.ceil(boss.hp))} из ${formatNumber(maxHp)}`);
-    setText(bossCrowns, state.bossKills ? `Корон: ${state.bossKills} (+${formatPercent(bossMultiplier(state) - 1)})` : '');
-  }
 
   function renderCombo(state) {
     const { count, mult, leftMs } = comboState(state);
@@ -155,7 +113,6 @@ export function createStage({ onClick, onPick }) {
       setText($('#ingot-bonus'), state.ingots ? `+${formatPercent(ingotMultiplier(state.ingots) - 1)} от слитков` : '');
       const achievements = achievementMultiplier(state) - 1;
       setText($('#achievement-bonus'), achievements ? `+${formatPercent(achievements)} за достижения` : '');
-      renderBoss(state);
       renderCombo(state);
       const night = state.night && state.team.owl;
       setText($('#night-bonus'), night ? `+${formatPercent(ABILITIES.owl.boost)} ночью` : '');

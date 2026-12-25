@@ -172,7 +172,10 @@ export function createTrips({ getState, onStart, onClaim, onRecall, onPick }) {
         badge.hidden = ready === 0;
         setText(badge, String(ready));
       }
-      if ($('#view-team').hidden || $('#team-trips').hidden) return;
+      const done = TRIPS.filter((t) => tripStatus(state, t.id) === 'done').length;
+      const away = TRIPS.filter((t) => tripStatus(state, t.id) === 'going').length;
+      setText($('#act-trips-status'), done ? `Ждут добычу: ${done}` : away ? `В пути: ${away}` : 'Отряды свободны');
+      if ($('#view-team').hidden || $('#act-trips').hidden) return;
       const key = JSON.stringify([state.trips, state.finds, state.worn, state.fragments, state.skills, foreverTeam(state), TRIPS.map((t) => tripStatus(state, t.id))]);
       if (key !== drawn) {
         drawn = key;

@@ -1,6 +1,6 @@
 // Правая панель: вкладки, гача с улучшениями и команда.
 import { abilityText } from '../abilities.js';
-import { BANNER, CHARACTERS, DAILY, LOOKS, RANKS, SPECIAL_RANK, UPGRADES } from '../config.js';
+import { BANNER, CHARACTERS, DAILY, LOOKS, RANKS, SIGIL_UPGRADES, SPECIAL_RANK, UPGRADES } from '../config.js';
 import {
   bonusChance, characterById, characterIncome, discountFactor, fusionChance, pityLimit, priceFactor, pullPrice,
   pullsToPity, pullsToSS, rankOdds, upgradeCost, withoutBoosts,
@@ -9,6 +9,9 @@ import { formatDuration, formatNumber, formatPercent, plural } from '../format.j
 import { lookStatus, wornLook } from '../looks.js';
 import { isForever } from '../forever.js';
 import { isAway } from '../trips.js';
+import {
+  bossMultiplier, powerBonus, restBonus, sigilCost, speedBonus, squadDamage, squadMembers, timeBonus, trophyBonus,
+} from '../bosses.js';
 import { $, pinUrl, setText } from './dom.js';
 
 /** Как меняется эффект улучшения: [подпись, функция значения от состояния]. */
@@ -20,11 +23,19 @@ const EFFECTS = {
   fusion: ['Шанс +2 уровней за дубль', (s) => formatPercent(fusionChance(s))],
 };
 
+const SIGIL_EFFECTS = {
+  power: ['Урон отряда', (s) => `+${formatPercent(powerBonus(s))}`],
+  speed: ['Техника удара', (s) => `быстрее на ${formatPercent(speedBonus(s))}`],
+  time: ['Время боя', (s) => `+${timeBonus(s)} с`],
+  trophy: ['Печатей за победу', (s) => `+${trophyBonus(s)}`],
+  rest: ['Возрождение босса', (s) => `−${formatPercent(restBonus(s))}`],
+};
+
 const HOW_TO_GET = { SS: 'Только с баннера', [SPECIAL_RANK]: `За ${DAILY.rewards.length} дней в игре` };
 const capsules = (n) => `${n} ${plural(n, 'капсулу', 'капсулы', 'капсул')}`;
 
 /** getBanner() возвращает баннер, который идёт сейчас. */
-export function createPanel({ getBanner, onPull, onTokens, onUpgrade, onPick, onLook, onTab }) {
+export function createPanel({ getBanner, onPull, onTokens, onUpgrade, onSigil, onPick, onLook, onTab }) {
   const tabs = [...document.querySelectorAll('[role=tab]')];
   function selectTab(tab) {
     for (const t of tabs) {
@@ -49,20 +60,28 @@ export function createPanel({ getBanner, onPull, onTokens, onUpgrade, onPick, on
   $('#odds').innerHTML = RANKS.map((r) => `<li data-rank="${r.id}"><b>${r.id}</b><span></span></li>`).join('');
   const oddsCells = [...document.querySelectorAll('#odds span')];
 
-  $('#upgrades').innerHTML = UPGRADES.map((u) => `
-    <li data-upgrade="${u.id}">
-      <div class="up-text">
-        <h3>${u.name} <small></small></h3>
-        <p>${EFFECTS[u.id][0]}: <span class="up-now"></span></p>
-      </div>
-      <button type="button" class="buy"></button>
-    </li>`).join('');
-  const rows = UPGRADES.map((u) => {
-    const row = $(`[data-upgrade=${u.id}]`);
-    const button = $('button', row);
-    button.addEventListener('click', () => onUpgrade(u.id));
-    return { u, button, level: $('small', row), now: $('.up-now', row) };
-  });
+  /** Строки улучшений одинаковые для монет и печатей: отличается только эффект и цена. */
+  function buildUpgrades(list, effects, onBuy) {
+    return list.map((u) => {
+      const row = document.createElement('li');
+      row.dataset.upgrade = u.id;
+      const [label, value] = effects[u.id];
+      row.innerHTML = `
+        <div class="up-text">
+          <h3>${u.name} <small></small></h3>
+          <p>${label}: <span class="up-now"></span></p>
+        </div>
+        <button type="button" class="buy"></button>`;
+      const button = $('button', row);
+      button.addEventListener('click', () => onBuy(u.id));
+      return { u, button, level: $('small', row), now: $('.up-now', row), value };
+    });
+  }
+
+  const rows = buildUpgrades(UPGRADES, EFFECTS, onUpgrade);
+  $('#upgrades').append(...rows.map((r) => r.button.closest('li')));
+  const sigilRows = buildUpgrades(SIGIL_UPGRADES, SIGIL_EFFECTS, onSigil);
+  $('#sigil-upgrades').append(...sigilRows.map((r) => r.button.closest('li')));
 
   const pullButtons = [...document.querySelectorAll('[data-pull]')].map((el) => ({ el, count: Number(el.dataset.pull) }));
   for (const { el, count } of pullButtons) el.addEventListener('click', () => onPull(count, onBanner));
@@ -106,7 +125,7 @@ export function createPanel({ getBanner, onPull, onTokens, onUpgrade, onPick, on
     if (onBanner) setText($('#banner-time'), `Ещё ${formatDuration(Math.max(60, (banner.endsAt - Date.now()) / 1000))}`);
   }
 
-  const teamModes = [[$('#mode-pins'), $('#team-pins')], [$('#mode-looks'), $('#team-looks')], [$('#mode-trips'), $('#team-trips')]];
+  const teamModes = [[$('#mode-pins'), $('#team-pins')], [$('#mode-looks'), $('#team-looks')], [$('#mode-acts'), $('#team-acts')]];
   for (const [button, part] of teamModes) {
     button.addEventListener('click', () => {
       for (const [other, view] of teamModes) {
@@ -141,6 +160,7 @@ export function createPanel({ getBanner, onPull, onTokens, onUpgrade, onPick, on
   });
 
   let prices = {};
+  let sigilPrices = {};
   /** Доступность кнопок зависит от монет, поэтому обновляется на каждом тике. */
   function renderAffordable(state) {
     for (const { el, count } of pullButtons) {
@@ -149,6 +169,7 @@ export function createPanel({ getBanner, onPull, onTokens, onUpgrade, onPick, on
       el.style.setProperty('--ready', share.toFixed(3));
     }
     for (const { u, button } of rows) button.disabled = prices[u.id] === null || state.coins < prices[u.id];
+    for (const { u, button } of sigilRows) button.disabled = sigilPrices[u.id] === null || state.sigils < sigilPrices[u.id];
   }
 
   function render(state) {
@@ -185,10 +206,9 @@ export function createPanel({ getBanner, onPull, onTokens, onUpgrade, onPick, on
     });
     $('#odds').classList.toggle('wide', onBanner);
 
-    for (const { u, button, level, now } of rows) {
+    for (const { u, button, level, now, value } of rows) {
       const lv = state.upgrades[u.id];
       prices[u.id] = upgradeCost(state, u.id);
-      const value = EFFECTS[u.id][1];
       const maxed = prices[u.id] === null;
       setText(level, `${lv}/${u.max}`);
       const next = maxed ? '' : ` → ${value({ ...state, upgrades: { ...state.upgrades, [u.id]: lv + 1 } })}`;
@@ -197,6 +217,28 @@ export function createPanel({ getBanner, onPull, onTokens, onUpgrade, onPick, on
       button.classList.toggle('maxed', maxed);
       button.setAttribute('aria-label', maxed ? `${u.name}: максимум` : `Улучшить «${u.name}» за ${formatNumber(prices[u.id])}`);
     }
+
+    // Печати: та же разметка, но цены в печатях и эффекты боевые.
+    for (const { u, button, level, now, value } of sigilRows) {
+      const lv = state.sigilUpgrades[u.id];
+      sigilPrices[u.id] = sigilCost(state, u.id);
+      const maxed = sigilPrices[u.id] === null;
+      setText(level, `${lv}/${u.max}`);
+      const next = maxed ? '' : ` → ${value({ ...state, sigilUpgrades: { ...state.sigilUpgrades, [u.id]: lv + 1 } })}`;
+      setText(now, value(state) + next);
+      const label = maxed ? 'Максимум' : `${formatNumber(sigilPrices[u.id])}<small>печатей</small>`;
+      if (button.dataset.label !== label) {
+        button.dataset.label = label;
+        button.innerHTML = label;
+      }
+      button.classList.toggle('maxed', maxed);
+      button.setAttribute('aria-label', maxed ? `${u.name}: максимум` : `Улучшить «${u.name}» за ${formatNumber(sigilPrices[u.id])} печатей`);
+    }
+    setText($('#sigils-count'), formatNumber(state.sigils));
+    const squad = squadMembers(state);
+    setText($('#sigils-combat'), squad.length
+      ? `Отряд: ${squad.length} из 5, урон ${formatNumber(squadDamage(state))} за удар. Корон: ${state.bossKills} (+${formatPercent(bossMultiplier(state) - 1)} к доходу).`
+      : `Боевой отряд не собран: собери его в «Команде», во вкладке «Активности». Корон: ${state.bossKills} (+${formatPercent(bossMultiplier(state) - 1)} к доходу).`);
 
     renderLooks(state);
     const found = Object.keys(state.team).length;

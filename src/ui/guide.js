@@ -40,12 +40,16 @@ const STEPS = {
     action: 'Выбрать персонажа', target: ['#tab-forge', '#keep-part'],
   },
   trips: {
-    text: 'С тобой уже трое навсегда, и для них открылись походы. Отправь отряд перед выходом из игры, и он принесёт жетоны и фрагменты.',
-    action: 'Показать походы', target: ['#tab-team', '#mode-trips'],
+    text: 'С тобой уже трое навсегда, и для них открылись походы. Они теперь на вкладке «Активности»: отправь отряд перед выходом из игры, и он принесёт жетоны и фрагменты.',
+    action: 'Показать походы', target: ['#tab-team', '#mode-acts', '#act-trips-card'],
   },
   boss: {
-    text: 'Под монетой появился страж. Команда бьёт его своим доходом, а клики бьют ещё и руками. За победу — жетоны, фрагменты и корона: +0,5% к доходу навсегда.',
-    action: 'Показать стража', target: ['#boss'],
+    text: 'Открылись боссы. Собери боевой отряд из пяти персонажей и выйди на арену: урон зависит от ранга и способности, а на бой даётся время.',
+    action: 'Показать боссов', target: ['#tab-team', '#mode-acts', '#act-bosses-card'],
+  },
+  sigils: {
+    text: 'С боссов падают печати. Это новая валюта: за неё усиливается весь боевой отряд — урон, темп, время боя и добыча.',
+    action: 'Показать печати', target: ['#tab-sigils'],
   },
   forge: {
     text: `Открылась плавка. Когда заработаешь ${formatNumber(PRESTIGE.unlock)}, монету можно переплавить и начать заново с постоянной прибавкой к доходу.`,
@@ -94,7 +98,8 @@ export function createGuide({ getState, onLearn }) {
     }
     // После «Начать заново» выбранная часть могла закрыться.
     if ($('[role=tab][aria-selected=true]').hidden) $('#tab-gacha').click();
-    for (const [part, own, first] of [['banner', '#mode-banner', '#mode-usual'], ['looks', '#mode-looks', '#mode-pins'], ['trips', '#mode-trips', '#mode-pins']]) {
+    // Закрываем только то, что действительно закрылось: «Активности» могут быть открыты ради боссов.
+    for (const [part, own, first] of [['banner', '#mode-banner', '#mode-usual'], ['looks', '#mode-looks', '#mode-pins']]) {
       if (!isOpen(state, part) && $(own).getAttribute('aria-pressed') === 'true') $(first).click();
     }
 
