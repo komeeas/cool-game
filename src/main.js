@@ -328,6 +328,7 @@ function renderTick() {
   events.renderEffects(state);
   panel.renderClock(state);
   panel.renderAffordable(state);
+  panel.syncModes();
   quests.render(state);
   ads.render(state);
   trips.render(state);

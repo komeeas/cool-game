@@ -16,8 +16,8 @@ const STEPS = {
     action: 'Посмотреть команду', target: ['#tab-team'],
   },
   upgrades: {
-    text: 'Открылись улучшения гачи: удача, скидка на капсулы и другие.',
-    action: 'Показать улучшения', target: ['#tab-gacha', '#upgrades-part'],
+    text: 'Открылись улучшения: за монеты меняют гачу, а за печати с боссов усиливают боевой отряд. Переключатель — на вкладке «Гача».',
+    action: 'Показать улучшения', target: ['#tab-gacha', '#mode-coins'],
   },
   quests: {
     text: 'Открылись задания. За них дают жетоны, а жетон открывает капсулу без монет.',
@@ -49,7 +49,7 @@ const STEPS = {
   },
   sigils: {
     text: 'С боссов падают печати. Это новая валюта: за неё усиливается весь боевой отряд — урон, темп, время боя и добыча.',
-    action: 'Показать печати', target: ['#tab-sigils'],
+    action: 'Показать печати', target: ['#tab-gacha', '#mode-sigils'],
   },
   forge: {
     text: `Открылась плавка. Когда заработаешь ${formatNumber(PRESTIGE.unlock)}, монету можно переплавить и начать заново с постоянной прибавкой к доходу.`,
@@ -81,7 +81,7 @@ export function createGuide({ getState, onLearn }) {
     for (const selector of target) $(selector).click();
     if ($('dialog[open]')) return;
     // На телефоне панель ниже сцены: без прокрутки игрок увидел бы только вкладки.
-    const place = $(target.at(-1)).matches('#upgrades-part, #keep-part') ? $(target.at(-1)) : $('.tabs');
+    const place = $(target.at(-1)).matches('#upgrades-part, #sigil-part, #keep-part, #upgrade-modes') ? $(target.at(-1)) : $('.tabs');
     place.scrollIntoView({ block: 'start', behavior: calmMotion() ? 'auto' : 'smooth' });
   });
   // Игрок может нажать нужное и сам, без кнопки в подсказке.

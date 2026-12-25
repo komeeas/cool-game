@@ -81,8 +81,6 @@
     <section class="panel" aria-label="Гача и коллекция">
       <div class="tabs" role="tablist">
         <button type="button" role="tab" id="tab-gacha" aria-controls="view-gacha" aria-selected="true">Гача</button>
-        <button type="button" role="tab" id="tab-coins" aria-controls="view-coins" aria-selected="false" tabindex="-1">Монеты</button>
-        <button type="button" role="tab" id="tab-sigils" aria-controls="view-sigils" aria-selected="false" tabindex="-1">Печати</button>
         <button type="button" role="tab" id="tab-quests" data-open="quests" aria-controls="view-quests" aria-selected="false" tabindex="-1">Задания<span class="badge" id="quest-badge" hidden></span></button>
         <button type="button" role="tab" id="tab-team" data-open="team" aria-controls="view-team" aria-selected="false" tabindex="-1">Команда<span class="badge" id="team-badge" hidden></span></button>
         <button type="button" role="tab" id="tab-forge" data-open="forge" aria-controls="view-forge" aria-selected="false" tabindex="-1">Плавка</button>
@@ -140,22 +138,21 @@
         </div>
         <h2>Шансы</h2>
         <ul class="odds" id="odds"></ul>
-      </div>
-
-      <div class="view" id="view-coins" role="tabpanel" aria-labelledby="tab-coins" hidden>
-        <div id="upgrades-part" data-open="upgrades">
-          <h2>Улучшения за монеты</h2>
-          <p class="team-hint">Всё это меняет гачу: удача, скидки и гаранты.</p>
+        <h2>Улучшения</h2>
+        <div class="modes" id="upgrade-modes" role="group" aria-label="За что улучшать" data-open="upgrades">
+          <button type="button" id="mode-coins" aria-pressed="true">Монеты</button>
+          <button type="button" id="mode-sigils" aria-pressed="false">Печати</button>
+        </div>
+        <div id="upgrades-part">
+          <p class="team-hint">Всё за монеты меняет гачу: удача, скидки и гаранты.</p>
           <ul class="upgrades" id="upgrades"></ul>
         </div>
-      </div>
-
-      <div class="view" id="view-sigils" role="tabpanel" aria-labelledby="tab-sigils" hidden>
-        <h2>Улучшения за печати</h2>
-        <p class="team-hint">Печати падают только с боссов. На них растёт боевой отряд целиком: урон, темп, время боя и добыча.</p>
-        <p class="sigil-count"><img src="assets/sigil.webp" alt="Печати:" width="32" height="32"><b id="sigils-count"></b></p>
-        <p class="team-hint" id="sigils-combat"></p>
-        <ul class="upgrades" id="sigil-upgrades"></ul>
+        <div id="sigil-part" hidden>
+          <p class="team-hint">Печати падают только с боссов. На них растёт боевой отряд целиком: урон, темп, время боя и добыча.</p>
+          <p class="sigil-count"><img src="assets/sigil.webp" alt="Печати:" width="32" height="32"><b id="sigils-count"></b></p>
+          <p class="team-hint" id="sigils-combat"></p>
+          <ul class="upgrades" id="sigil-upgrades"></ul>
+        </div>
       </div>
 
       <div class="view" id="view-quests" role="tabpanel" aria-labelledby="tab-quests" hidden>
