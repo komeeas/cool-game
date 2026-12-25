@@ -1,6 +1,6 @@
 // Открытие капсул. Результат уже сохранён до анимации — закрыть окно безопасно.
 import { RANKS } from '../config.js';
-import { ABILITY_TEXT } from '../abilities.js';
+import { abilityText } from '../abilities.js';
 import { characterById } from '../game.js';
 import { wornLook } from '../looks.js';
 import { sound } from '../sound.js';
@@ -10,6 +10,7 @@ const rankIndex = Object.fromEntries(RANKS.map((r, i) => [r.id, i]));
 
 function capsule(result, index, state) {
   const c = characterById[result.id];
+  const ability = abilityText(result.id, state);
   const status = result.isNew ? 'Новый' : `+${result.gained} ур. → ${result.level}`;
   const extra = result.guaranteed ? 'Гарант' : result.bonus ? 'Бесплатно' : '';
   return `<li class="drop" data-rank="${result.rank}" style="--i:${index}">
@@ -19,7 +20,7 @@ function capsule(result, index, state) {
       <img src="${pinUrl(result.id, wornLook(state, result.id))}" alt="">
       <strong>${c.name}</strong>
       <span class="${result.isNew ? 'new' : ''}">${status}</span>
-      <p class="prize-ability"><b>${ABILITY_TEXT[result.id][0]}.</b> ${ABILITY_TEXT[result.id][1]}</p>
+      <p class="prize-ability"><b>${ability.name}.</b> ${ability.text}</p>
       ${extra ? `<em>${extra}</em>` : ''}
     </div></li>`;
 }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ABILITY_TEXT, isNight } from '../src/abilities.js';
-import { CHARACTERS, OFFLINE, ORDERS, PRESTIGE } from '../src/config.js';
+import { abilityNumber, abilityText, isNight } from '../src/abilities.js';
+import { CHARACTERS, OFFLINE, ORDERS, PRESTIGE, SKILL_PRICES } from '../src/config.js';
 import {
   advance, characterIncome, clickCoin, clickInterval, clickPower, collectOffline, createState, playerClickValue, pullPrice,
   restoreState, teamIncome, totalLuck,
@@ -13,8 +13,14 @@ const withTeam = (...ids) => Object.assign(createState(0), { team: Object.fromEn
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6 * Math.max(1, Math.abs(b)), `${a} и ${b}`);
 
 test('у каждого персонажа есть способность с описанием', () => {
-  assert.deepEqual(Object.keys(ABILITY_TEXT).sort(), CHARACTERS.map((c) => c.id).sort());
-  for (const [name, text] of Object.values(ABILITY_TEXT)) assert.ok(name && !/undefined|NaN/.test(text), text);
+  for (const { id } of CHARACTERS) {
+    const s = Object.assign(createState(0), { skills: { [id]: SKILL_PRICES.length } });
+    for (const { name, text } of [abilityText(id), abilityText(id, s)]) assert.ok(name && !/undefined|NaN/.test(text), text);
+    // Каждая ступень должна быть видна игроку: число меняется и в описании, и в подсказке «Дальше».
+    const numbers = SKILL_PRICES.map((_, i) => abilityNumber({ skills: { [id]: i } }, id, 1));
+    assert.equal(new Set([abilityNumber(createState(0), id), ...numbers]).size, SKILL_PRICES.length + 1, id);
+    assert.ok(abilityText(id, s).text.includes(numbers.at(-1)), id);
+  }
 });
 
 test('Носок усиливает всех за каждого персонажа', () => {

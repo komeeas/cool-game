@@ -35,6 +35,14 @@ const STEPS = {
     text: 'Открылись облики. За жетоны можно переодеть персонажей, которых ты уже нашёл.',
     action: 'Показать облики', target: ['#tab-team', '#mode-looks'],
   },
+  keep: {
+    text: 'У тебя появились слитки. За них можно оставить персонажа навсегда, и переплавка его не заберёт.',
+    action: 'Выбрать персонажа', target: ['#tab-forge', '#keep-part'],
+  },
+  trips: {
+    text: 'С тобой уже трое навсегда, и для них открылись походы. Отправь отряд перед выходом из игры, и он принесёт жетоны и фрагменты.',
+    action: 'Показать походы', target: ['#tab-team', '#mode-trips'],
+  },
   forge: {
     text: `Открылась плавка. Когда заработаешь ${formatNumber(PRESTIGE.unlock)}, монету можно переплавить и начать заново с постоянной прибавкой к доходу.`,
     action: 'Открыть плавку', target: ['#tab-forge'],
@@ -65,7 +73,7 @@ export function createGuide({ getState, onLearn }) {
     for (const selector of target) $(selector).click();
     if ($('dialog[open]')) return;
     // На телефоне панель ниже сцены: без прокрутки игрок увидел бы только вкладки.
-    const place = $(target.at(-1)).matches('#upgrades-part') ? $('#upgrades-part') : $('.tabs');
+    const place = $(target.at(-1)).matches('#upgrades-part, #keep-part') ? $(target.at(-1)) : $('.tabs');
     place.scrollIntoView({ block: 'start', behavior: calmMotion() ? 'auto' : 'smooth' });
   });
   // Игрок может нажать нужное и сам, без кнопки в подсказке.
@@ -82,8 +90,8 @@ export function createGuide({ getState, onLearn }) {
     }
     // После «Начать заново» выбранная часть могла закрыться.
     if ($('[role=tab][aria-selected=true]').hidden) $('#tab-gacha').click();
-    for (const [part, first] of [['banner', '#mode-usual'], ['looks', '#mode-pins']]) {
-      if (!isOpen(state, part) && $(first).getAttribute('aria-pressed') === 'false') $(first).click();
+    for (const [part, own, first] of [['banner', '#mode-banner', '#mode-usual'], ['looks', '#mode-looks', '#mode-pins'], ['trips', '#mode-trips', '#mode-pins']]) {
+      if (!isOpen(state, part) && $(own).getAttribute('aria-pressed') === 'true') $(first).click();
     }
 
     const next = guideStep(state);

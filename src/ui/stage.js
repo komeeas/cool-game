@@ -3,6 +3,7 @@ import { ABILITIES, AD, CHARACTERS } from '../config.js';
 import { achievementMultiplier, ingotMultiplier, playerClickValue, teamIncome } from '../game.js';
 import { formatClock, formatNumber, formatPercent } from '../format.js';
 import { wornLook } from '../looks.js';
+import { activeTeam } from '../trips.js';
 import { $, calmMotion, pinUrl, setText } from './dom.js';
 
 const RING = 40.5; // радиус кольца, % от размера арены
@@ -53,8 +54,10 @@ export function createStage({ onClick, onPick }) {
 
   return {
     renderTeam(state) {
-      const owned = CHARACTERS.filter((c) => state.team[c.id]);
-      for (const [id, pin] of pins) if (!state.team[id]) { pin.el.remove(); pins.delete(id); }
+      // Кто в походе, того у монеты нет.
+      const active = activeTeam(state);
+      const owned = CHARACTERS.filter((c) => active.includes(c.id));
+      for (const [id, pin] of pins) if (!active.includes(id)) { pin.el.remove(); pins.delete(id); }
       const size = Math.min(19, (2 * Math.PI * RING * 0.92) / Math.max(1, owned.length));
       team.style.setProperty('--pin', `${size}%`);
       owned.forEach((c, i) => {

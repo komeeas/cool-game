@@ -1,16 +1,22 @@
-import { ABILITY_TEXT, daysBonus, offlineRate } from '../abilities.js';
-import { PRESTIGE, SPECIAL_RANK, SUPPORT } from '../config.js';
+import { abilityNumber, abilityText, daysBonus, offlineRate } from '../abilities.js';
+import { PRESTIGE, SKILL_PRICES, SPECIAL_RANK, SUPPORT } from '../config.js';
+import {
+  canImprove, canKeep, foreverTeam, freeIngots, isForever, KEEPABLE, keepPrice, keepStatus, skillLevel, skillPrice,
+} from '../forever.js';
 import { dailyWeek, pendingDays, rewardOf } from '../daily.js';
 import {
   achievementMultiplier, characterById, characterIncome, clickInterval, clickPower, ingotMultiplier, nextMilestone,
   prestigeLuck,
 } from '../game.js';
 import { formatDuration, formatNumber, formatPercent, plural } from '../format.js';
+import { isAway } from '../trips.js';
 import { lookById, looksOf, lookStatus, wornLook } from '../looks.js';
-import { $, pinUrl } from './dom.js';
+import { $, FRAGMENT, pinUrl } from './dom.js';
 
 const dialog = $('#info');
 const body = $('#info-body');
+
+export { show as showInfo };
 
 function show(html, dismissible = true) {
   body.innerHTML = html;
@@ -32,16 +38,44 @@ export function whenClosed(fn) {
 
 const dayWord = (n) => `${n} ${plural(n, 'день', 'дня', 'дней')}`;
 const tokenWord = (n) => `${n} ${plural(n, 'жетон', 'жетона', 'жетонов')}`;
+export const ingotWord = (n) => plural(n, 'слиток', 'слитка', 'слитков');
+export const fragmentWord = (n) => `${formatNumber(n)} ${plural(n, 'фрагмент', 'фрагмента', 'фрагментов')}`;
 
 function abilityBlock(id, state) {
-  const [name, text] = ABILITY_TEXT[id];
+  const { name, text } = abilityText(id, state);
+  const level = skillLevel(state, id);
   const now = id === 'turtle' ? `<p class="ability-now">Ты в игре ${dayWord(state.days)}: +${formatPercent(daysBonus(state))}</p>` : '';
-  return `<div class="ability"><h3>${name}</h3><p>${text}</p>${now}</div>`;
+  return `<div class="ability"><h3>${name}</h3><p>${text}</p>${now}
+    ${isForever(state, id) && (level || state.fragments || state.stats.trips) ? `<p class="skill">
+      <span class="pips" role="img" aria-label="Улучшена ${level} из ${SKILL_PRICES.length}">${SKILL_PRICES.map((_, i) => `<i ${i < level ? 'class="on"' : ''}></i>`).join('')}</span>
+      ${level < SKILL_PRICES.length ? `Дальше ${abilityNumber(state, id)} → ${abilityNumber(state, id, 1)}` : 'Улучшена полностью'}</p>` : ''}</div>`;
 }
 
-/** onLooks открывает облики персонажа, null — облики ещё не открылись. */
-export function showCharacter(state, id, onLooks) {
+/** Покупка навсегда или улучшение способности: что из этого сейчас возможно с персонажем. */
+function foreverBlock(state, id, canBuy) {
+  if (!isForever(state, id)) {
+    if (!canBuy || keepStatus(state, id) !== 'sale') return '';
+    const price = keepPrice(id);
+    const lack = price - freeIngots(state);
+    return `<p class="deal">Можно оставить навсегда: не сгорит при переплавке, сможет ходить в походы и улучшать способность.</p>
+      <button type="button" class="main-button" id="keep" ${canKeep(state, id) ? '' : 'disabled'}>Оставить за ${price} ${ingotWord(price)}</button>
+      ${lack > 0 ? `<p class="muted">Не хватает ${lack} ${plural(lack, 'слитка', 'слитков', 'слитков')}. Их даёт переплавка.</p>` : ''}`;
+  }
+  const price = skillPrice(state, id);
+  if (price === null || !(state.fragments || skillLevel(state, id) || state.stats.trips)) return '';
+  const lack = price - state.fragments;
+  return `<button type="button" class="main-button with-icon" id="improve" ${canImprove(state, id) ? '' : 'disabled'}>${FRAGMENT}Улучшить за ${fragmentWord(price)}</button>
+    <p class="muted">${lack > 0 ? `Не хватает ${lack} ${plural(lack, 'фрагмента', 'фрагментов', 'фрагментов')}. Их приносят из походов.` : `У тебя ${fragmentWord(state.fragments)}`}</p>`;
+}
+
+/**
+ * onLooks открывает облики персонажа, null — облики ещё не открылись. onKeep покупает его навсегда (null — рано),
+ * onImprove улучшает способность. Если персонажа сейчас нет в команде, показывает его на 1 уровне.
+ */
+export function showCharacter(current, id, { onLooks, onKeep, onImprove }) {
   const c = characterById[id];
+  const absent = !current.team[id];
+  const state = absent ? { ...current, team: { ...current.team, [id]: 1 } } : current;
   const level = state.team[id];
   const next = nextMilestone(level);
   const special = c.rank === SPECIAL_RANK;
@@ -49,17 +83,22 @@ export function showCharacter(state, id, onLooks) {
     <div class="profile" data-rank="${c.rank}"><span class="card-rank">${c.rank}</span><img src="${pinUrl(id, wornLook(state, id))}" alt=""></div>
     <h2>${c.name}</h2>
     <p>${c.note}</p>
+    ${isAway(state, id) ? '<p class="away-note">Сейчас в походе: не кликает, способность не работает.</p>' : ''}
+    ${state.kept[id] ? '<p class="away-note">С тобой навсегда, даже после переплавки.</p>' : ''}
     ${abilityBlock(id, state)}
+    ${foreverBlock(current, id, Boolean(onKeep))}
     <dl>
       ${special ? `<div><dt>Дней в игре</dt><dd>${state.days}</dd></div>` : `<div><dt>Уровень</dt><dd>${level}</dd></div>`}
       <div><dt>За клик</dt><dd>${formatNumber(clickPower(state, id))}</dd></div>
       <div><dt>Клик раз в</dt><dd>${String(Number(clickInterval(state, id).toFixed(2))).replace('.', ',')} с</dd></div>
       <div><dt>Доход</dt><dd>${formatNumber(characterIncome(state, id))}/с</dd></div>
     </dl>
-    <p class="muted">${special ? 'Доход растёт с каждым новым днём в игре. При переплавке она остаётся с тобой.' : next ? `На ${next} уровне доход удвоится. Уровень растёт за дубли.` : 'Все удвоения дохода получены.'}</p>
+    <p class="muted">${special ? 'Доход растёт с каждым новым днём в игре. При переплавке она остаётся с тобой.' : absent ? 'Сейчас не в команде. Если оставить навсегда, придёт сразу, с 1 уровня.' : next ? `На ${next} уровне доход удвоится. Уровень растёт за дубли.` : 'Все удвоения дохода получены.'}</p>
     ${onLooks && looksOf(id).length ? '<button type="button" class="quiet-button wide" id="open-looks">Сменить облик</button>' : ''}
-    <button type="button" class="main-button" data-close>Закрыть</button>`);
+    <button type="button" class="quiet-button wide" data-close>Закрыть</button>`);
   $('#open-looks')?.addEventListener('click', onLooks);
+  $('#keep')?.addEventListener('click', onKeep);
+  $('#improve')?.addEventListener('click', onImprove);
 }
 
 /** Примерка обликов одного персонажа: сначала показывает, потом предлагает купить или надеть. */
@@ -101,7 +140,7 @@ export function showOffline(state, { seconds, amount }) {
 export function confirmReset(onConfirm) {
   show(`
     <h2>Начать заново?</h2>
-    <p>Пропадёт всё: монеты, персонажи, улучшения, жетоны, облики, достижения и слитки. Вернуть их не получится.</p>
+    <p>Пропадёт всё: монеты, персонажи, улучшения, жетоны, облики, достижения, слитки, фрагменты и находки. Вернуть их не получится.</p>
     <div class="row">
       <button type="button" class="main-button" data-close autofocus>Оставить</button>
       <button type="button" class="danger-button" id="confirm-reset" data-close>Стереть прогресс</button>
@@ -204,6 +243,50 @@ export function showTransfer({ getState, getCode, readCode, onLoad }) {
   });
 }
 
+const PROMO_ERRORS = {
+  empty: 'Сначала введи код.',
+  unknown: 'Такого промокода нет. Проверь буквы и цифры.',
+  used: 'Этот код на этом устройстве уже использован.',
+};
+
+function promoText(reward) {
+  const parts = [];
+  if (reward.coins) parts.push(`+${formatNumber(reward.coins)} монет`);
+  if (reward.tokens) parts.push(`+${reward.tokens} ${plural(reward.tokens, 'жетон', 'жетона', 'жетонов')}`);
+  if (reward.ingots) parts.push(`+${reward.ingots} ${plural(reward.ingots, 'слиток', 'слитка', 'слитков')}`);
+  return parts.join(' и ');
+}
+
+/** onRedeem(code) возвращает { reward } или { error } (ключ из PROMO_ERRORS). */
+export function showPromo({ onRedeem }) {
+  show(`
+    <div class="transfer">
+      <h2>Промокод</h2>
+      <p>Введи код, который получил от разработчика или из группы игры, и получишь бонус. Один код работает один раз.</p>
+      <textarea id="promo-in" rows="1" placeholder="KAPSA-…"
+        aria-label="Промокод" aria-describedby="promo-error" spellcheck="false"
+        autocapitalize="characters" autocomplete="off"></textarea>
+      <p class="error" id="promo-error" role="alert" hidden></p>
+      <button type="button" class="main-button" id="promo-go" autofocus>Получить бонус</button>
+      <button type="button" class="text-button" data-close>Закрыть</button>
+    </div>`);
+  const input = $('#promo-in');
+  const setError = (error) => {
+    $('#promo-error').hidden = !error;
+    $('#promo-error').textContent = error ? PROMO_ERRORS[error] : '';
+    input.setAttribute('aria-invalid', String(Boolean(error)));
+  };
+  input.addEventListener('input', () => setError(null));
+  $('#promo-go').addEventListener('click', () => {
+    const result = onRedeem(input.value);
+    if (result.error) { setError(result.error); input.focus(); return; }
+    show(`
+      <h2>Бонус получен</h2>
+      <p>${promoText(result.reward)}. Приятной игры!</p>
+      <button type="button" class="main-button" data-close autofocus>Продолжить</button>`);
+  });
+}
+
 function confirmLoad(current, loaded, onConfirm) {
   const row = (title, value) => `<tr><th scope="row">${title}</th><td>${value(current)}</td><td>${value(loaded)}</td></tr>`;
   const saved = new Date(loaded.lastSeen).toLocaleString('ru', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
@@ -215,7 +298,8 @@ function confirmLoad(current, loaded, onConfirm) {
       <tbody>
         ${row('Монеты', (s) => formatNumber(Math.floor(s.coins)))}
         ${row('Найдено персонажей', (s) => Object.keys(s.discovered).length)}
-        ${row('Слитки', (s) => formatNumber(s.ingots))}
+        ${row('Слитки', (s) => formatNumber(freeIngots(s)))}
+        ${row('Персонажи навсегда', (s) => foreverTeam(s).length)}
         ${row('За достижения', (s) => `+${formatPercent(achievementMultiplier(s) - 1)}`)}
       </tbody>
     </table>
@@ -233,12 +317,12 @@ export function showLoaded() {
     <button type="button" class="main-button" data-close>Продолжить</button>`);
 }
 
-export const ingotWord = (n) => plural(n, 'слиток', 'слитка', 'слитков');
-
 export function confirmRemelt(state, gained, onConfirm) {
+  const names = foreverTeam(state).map((id) => characterById[id].name);
+  const stay = names.length > 4 ? `${names.length} ${plural(names.length, 'персонаж', 'персонажа', 'персонажей')} навсегда` : names.join(', ');
   show(`
     <h2>Переплавить монету?</h2>
-    <p>Монеты, команда и улучшения сгорят. Персонажи SS останутся, но с 1 уровня.${state.team.turtle ? ' Черепаха тоже останется.' : ''} Взамен навсегда: ${formatNumber(gained)} ${ingotWord(gained)}, это +${formatPercent(gained * PRESTIGE.incomePerIngot)} к доходу.</p>
+    <p>Монеты, команда и улучшения сгорят.${stay ? ` Останутся с 1 уровня: ${stay}.` : ''} Взамен навсегда: ${formatNumber(gained)} ${ingotWord(gained)}, это +${formatPercent(gained * PRESTIGE.incomePerIngot)} к доходу.</p>
     <div class="row">
       <button type="button" class="quiet-button" data-close autofocus>Пока нет</button>
       <button type="button" class="main-button" id="confirm-remelt" data-close>Переплавить</button>
@@ -252,6 +336,7 @@ export function showRemelted(state, gained) {
     <h2>+${formatNumber(gained)} ${ingotWord(gained)}</h2>
     <p>Монета отлита заново. Теперь слитки дают +${formatPercent(ingotMultiplier(state.ingots) - 1)} к доходу, а переплавки +${luck} к удаче.</p>
     ${state.tokens ? `<p>Жетоны на месте: ${formatNumber(state.tokens)}. С них удобно начать новую команду.</p>` : ''}
+    ${KEEPABLE.some((c) => canKeep(state, c.id)) ? '<p>За слитки в «Плавке» можно оставить персонажа навсегда. Прибавка к доходу от них сохранится.</p>' : ''}
     <button type="button" class="main-button" data-close>Начать новый заход</button>`);
 }
 

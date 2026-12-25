@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { access, readFile } from 'node:fs/promises';
+import { access, readdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { CHARACTERS } from '../src/config.js';
 
@@ -15,4 +15,11 @@ test('сборка: страница ссылается на папку верс
   const links = [...html.matchAll(/(?:src|href)="((?:src|assets|styles)[^"]*)"/g)].map((m) => m[1]);
   assert.ok(links.length > 3);
   for (const file of [...links, ...CHARACTERS.map((c) => `assets/pins/${c.id}.webp`)]) await access(path(`dist/${base}${file}`));
+  // Замороженные копии для ВКонтакте и политика конфиденциальности тоже уезжают на сайт.
+  for (const entry of await readdir(path('.'), { withFileTypes: true })) {
+    if (entry.isDirectory() && /^vk-\d+\.\d+$/.test(entry.name)) {
+      await access(path(`dist/${entry.name}/index.html`));
+    }
+  }
+  await access(path('dist/store/rustore/privacy.html'));
 });

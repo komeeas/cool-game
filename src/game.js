@@ -8,6 +8,9 @@ import {
   bigClickPower, bonusCapsule, capsulePriceFactor, critAverage, fusionBonus, hitBoost, intervalFactor, luckBonus,
   offlineRate, playerClickBoost, rollCrits, stashOf, upgradePriceFactor,
 } from './abilities.js';
+import { restoreForever } from './forever.js';
+import { PROMO_CODES, promoHash } from './promo.js';
+import { activeTeam, arrive, findsMultiplier, restoreTrips } from './trips.js';
 
 export const SAVE_VERSION = 1;
 
@@ -19,7 +22,7 @@ const rareIndex = rankIndex[RARE_RANK];
 const bannerIndex = rankIndex.SS;
 
 /** Счётчики за всё время; по ним считаются задания. */
-const STATS = ['clicks', 'capsules', 'dupes', 'rare', 'upgrades', 'earned', 'events'];
+const STATS = ['clicks', 'capsules', 'dupes', 'rare', 'upgrades', 'earned', 'events', 'trips'];
 
 export function createState(now = Date.now()) {
   return {
@@ -35,7 +38,11 @@ export function createState(now = Date.now()) {
     orders: [], // поручения: { id, target, from }
     // Остаётся навсегда:
     tokens: 0, // жетоны, каждый открывает одну капсулу
-    ingots: 0,
+    ingots: 0, // получено за всё время, все дают прибавку к доходу
+    spent: 0, // из них потрачено на персонажей навсегда
+    kept: {}, // id персонажей, купленных навсегда
+    fragments: 0, // фрагменты из походов, ими улучшают способности
+    skills: {}, // id персонажа -> куплено ступеней способности
     remelts: 0,
     ssPity: 0, // капсул баннера подряд без SS, общий счёт для всех баннеров
     days: 0, // сыгранных дней
@@ -47,6 +54,9 @@ export function createState(now = Date.now()) {
     discovered: {}, // id персонажей, найденных хоть раз
     looks: {}, // купленные облики
     worn: {}, // id персонажа -> надетый облик
+    trips: {}, // походы: id маршрута -> { party, endsAt, home }; home — отряд уже не занят
+    finds: {}, // находки из походов
+    promoUsed: {}, // отпечатки использованных промокодов: второй раз код не сработает
     guide: {}, // прочитанные подсказки обучения
     achievements: Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, 0])), // полученных ступеней
     stats: Object.fromEntries(STATS.map((key) => [key, 0])),
@@ -82,8 +92,16 @@ export function restoreState(raw, now = Date.now()) {
     state.looks[l.id] = true;
     if (raw.worn?.[l.character] === l.id) state.worn[l.character] = l.id;
   }
-  // Обучения раньше не было: кто уже играл, тому открыто всё и подсказки не нужны.
-  for (const { id } of GUIDE) if (!raw.guide || raw.guide[id] === true) state.guide[id] = true;
+  restoreForever(state, raw);
+  restoreTrips(state, raw);
+  // Помним только отпечатки известных кодов: так сохранение не разрастается от чужих записей.
+  if (raw.promoUsed && typeof raw.promoUsed === 'object') {
+    state.promoUsed = Object.fromEntries(
+      Object.keys(raw.promoUsed).filter((hash) => PROMO_CODES[hash]).map((hash) => [hash, 1]),
+    );
+  }
+  // Обучения раньше не было: кто уже играл, тому открыто всё, кроме strict, и подсказки не нужны.
+  for (const { id, strict } of GUIDE) if (raw.guide ? raw.guide[id] === true : !strict) state.guide[id] = true;
   for (const u of UPGRADES) state.upgrades[u.id] = Math.min(u.max, Math.floor(num(raw.upgrades?.[u.id])));
   if (raw.stats && typeof raw.stats === 'object') {
     state.earned = num(raw.earned) * (legacy ? PRESTIGE.unlock / LEGACY_ECONOMY.unlock : 1);
@@ -139,6 +157,23 @@ export function earn(state, amount) {
   state.stats.earned += amount;
 }
 
+/**
+ * Вводит промокод владельца игры. Успех: { reward }. Иначе { error }: 'empty' — пусто,
+ * 'unknown' — такого кода нет, 'used' — на этом сохранении уже был использован.
+ */
+export function redeemPromo(state, code, codes = PROMO_CODES) {
+  const hash = promoHash(code);
+  if (!hash) return { error: 'empty' };
+  const reward = codes[hash];
+  if (!reward) return { error: 'unknown' };
+  if (state.promoUsed[hash]) return { error: 'used' };
+  state.promoUsed[hash] = 1;
+  if (reward.coins) earn(state, reward.coins);
+  if (reward.tokens) state.tokens += reward.tokens;
+  if (reward.ingots) state.ingots += reward.ingots;
+  return { reward };
+}
+
 /** Постоянный множитель дохода от слитков. */
 export const ingotMultiplier = (ingots) => 1 + ingots * PRESTIGE.incomePerIngot;
 
@@ -161,7 +196,7 @@ export const withoutBoosts = (state) => ({ ...state, effects: {}, adBoost: 0 });
 /** Сколько монет персонаж из команды приносит за один свой клик. */
 export const clickPower = (state, id) => (
   characterById[id].power * levelMultiplier(state.team[id])
-    * ingotMultiplier(state.ingots) * achievementMultiplier(state) * hitBoost(state, id)
+    * ingotMultiplier(state.ingots) * achievementMultiplier(state) * findsMultiplier(state) * hitBoost(state, id)
     * eventPower(state, 'gold', 'income') * (state.adBoost > 0 ? AD.income : 1)
 );
 
@@ -169,9 +204,9 @@ export const clickPower = (state, id) => (
 export const clickInterval = (state, id) => characterById[id].interval * intervalFactor(state);
 
 /** Средний доход от одних только кликов персонажа. */
-const hitIncome = (state, id) => (clickPower(state, id) * critAverage(id)) / clickInterval(state, id);
+const hitIncome = (state, id) => (clickPower(state, id) * critAverage(state, id)) / clickInterval(state, id);
 
-const teamHitIncome = (state) => Object.keys(state.team).reduce((sum, id) => sum + hitIncome(state, id), 0);
+const teamHitIncome = (state) => activeTeam(state).reduce((sum, id) => sum + hitIncome(state, id), 0);
 
 /** Средний доход персонажа в секунду. Хомяку засчитываются и его запасы. */
 export function characterIncome(state, id) {
@@ -180,7 +215,7 @@ export function characterIncome(state, id) {
 }
 
 export function teamIncome(state) {
-  return Object.keys(state.team).reduce((sum, id) => sum + characterIncome(state, id), 0);
+  return activeTeam(state).reduce((sum, id) => sum + characterIncome(state, id), 0);
 }
 
 /** Доход без временных усилений: по нему считаются цели, награды и офлайн. */
@@ -206,14 +241,14 @@ export function clickCoin(state) {
  */
 export function advance(state, timers, seconds, rng = Math.random) {
   const hits = [];
-  for (const id of Object.keys(state.team)) {
+  for (const id of activeTeam(state)) {
     const interval = clickInterval(state, id);
     const elapsed = (timers[id] ?? 0) + seconds;
     // Небольшой допуск, чтобы 10 шагов по 0,1 с давали ровно 1 секунду.
     const count = Math.floor(elapsed / interval + 1e-9);
     timers[id] = Math.max(0, elapsed - count * interval);
     if (count === 0) continue;
-    const { hits: weight, crit } = rollCrits(id, count, rng);
+    const { hits: weight, crit } = rollCrits(state, id, count, rng);
     const amount = weight * clickPower(state, id);
     earn(state, amount);
     hits.push({ id, count, amount, big: crit });
@@ -235,11 +270,26 @@ export function advance(state, timers, seconds, rng = Math.random) {
 /** Начисляет доход за время, пока игра была закрыта. */
 export function collectOffline(state, now = Date.now()) {
   const away = Math.max(0, (now - state.lastSeen) / 1000);
+  let from = state.lastSeen;
   state.lastSeen = now;
-  if (away < OFFLINE.minSeconds) return { seconds: away, amount: 0 };
+  if (away < OFFLINE.minSeconds) {
+    arrive(state, now);
+    return { seconds: away, amount: 0 };
+  }
   const seconds = Math.min(away, OFFLINE.maxSeconds);
-  // Ночная прибавка Совы офлайн не действует: она только для тех, кто не спит.
-  const amount = Math.floor(steadyIncome({ ...state, night: false }) * seconds * offlineRate(state));
+  const until = from + seconds * 1000;
+  // Кто вернулся из похода, пока игрока не было, с этого момента снова зарабатывает.
+  const returns = Object.values(state.trips).map((t) => t.endsAt).filter((t) => t > from && t < until).sort((a, b) => a - b);
+  arrive(state, from);
+  let total = 0;
+  for (const to of [...returns, until]) {
+    // Ночная прибавка Совы офлайн не действует: она только для тех, кто не спит.
+    total += steadyIncome({ ...state, night: false }) * ((to - from) / 1000) * offlineRate(state);
+    arrive(state, to);
+    from = to;
+  }
+  arrive(state, now);
+  const amount = Math.floor(total + 1e-6);
   earn(state, amount);
   return { seconds, amount };
 }

@@ -1,5 +1,5 @@
 // Прогоняет игру ботом и печатает темп прохождения: npm run simulate
-import { BANNER, CHARACTERS, SPECIAL_RANK, UPGRADES } from '../src/config.js';
+import { BANNER, CHARACTERS, PARTY_SIZE, SPECIAL_RANK, TRIPS, UPGRADES } from '../src/config.js';
 import { bannerAt } from '../src/banners.js';
 import {
   buyUpgrade, clickCoin, createState, pull, pullPrice, priceFactor, pullWithTokens, teamIncome, upgradeCost,
@@ -7,6 +7,9 @@ import {
 import { catchEvent, nextDelay, pickEvent, play } from '../src/events.js';
 import { ingotsFor, remelt, remeltGain } from '../src/prestige.js';
 import { claimAll, fillOrders } from '../src/quests.js';
+import { canImprove, foreverTeam, improve, keep, KEEPABLE, keepStatus, skillPrice } from '../src/forever.js';
+import { isOpen } from '../src/guide.js';
+import { arrive, claimTrip, readyToGo, startTrip, tripPower } from '../src/trips.js';
 
 // Бот переплавляет монету, когда получит не меньше слитков, чем указано, и хотя бы половину от уже накопленных.
 // `npm run simulate -- --no-prestige` покажет игру без переплавок.
@@ -18,6 +21,30 @@ const BANNER_NOW = process.argv.includes('--banner') ? bannerAt(BANNER.start) : 
 // `-- --no-events` выключает случайные события. Пока игрок активен, он ловит большинство, потом немногие.
 const EVENTS_ON = !process.argv.includes('--no-events');
 const CATCHES = { active: 0.8, idle: 0.3 };
+
+// `-- --no-keep`: бот не покупает персонажей навсегда, `-- --no-trips`: не ходит в походы.
+// `-- --rich`: сначала покупает самых сильных, а не самых дешёвых.
+const KEEP_ON = !process.argv.includes('--no-keep');
+const TRIPS_ON = !process.argv.includes('--no-trips');
+const RICH = process.argv.includes('--rich');
+
+function buyForever(state) {
+  const open = KEEPABLE.filter((c) => keepStatus(state, c.id) === 'sale');
+  const list = RICH && isOpen(state, 'trips') ? open.reverse() : open;
+  if (list.length) keep(state, list[0].id);
+}
+
+/** Раз в минуту бот забирает добычу, улучшает самое дешёвое и отправляет самых сильных. */
+function hike(state, now, rng) {
+  arrive(state, now);
+  for (const { id } of TRIPS) {
+    claimTrip(state, id, rng, now);
+    const party = readyToGo(state).sort((a, b) => tripPower(id, b) - tripPower(id, a)).slice(0, PARTY_SIZE);
+    if (party.length === PARTY_SIZE) startTrip(state, id, party, now);
+  }
+  const next = foreverTeam(state).filter((id) => canImprove(state, id)).sort((a, b) => skillPrice(state, a) - skillPrice(state, b))[0];
+  if (next) improve(state, next);
+}
 
 const CLICKS_PER_SECOND = 4;
 const RUNS = 40;
@@ -45,6 +72,8 @@ for (let run = 0; run < RUNS; run += 1) {
   const banner = () => (seen.A ? BANNER_NOW : null);
   fillOrders(state, rng);
   const eventRng = rngFrom(run + 1000);
+  const tripRng = rngFrom(run + 2000);
+  let tripTokens = 0;
   let untilEvent = nextDelay(state, eventRng);
   for (let s = 1; s <= MARKS.at(-1) * 60; s += 1) {
     // Первые 15 минут игрок активно кликает, дальше заглядывает на 10 секунд в минуту.
@@ -60,6 +89,13 @@ for (let run = 0; run < RUNS; run += 1) {
       if (cost !== null && cost < pullPrice(state) * 4) buyUpgrade(state, u.id);
     }
     claimAll(state, rng);
+    if (KEEP_ON && s % 60 === 0) buyForever(state);
+    if (TRIPS_ON && s % 60 === 0 && isOpen(state, 'trips')) {
+      seen.trips ??= s / 60;
+      const before = state.tokens;
+      hike(state, s * 1000, tripRng);
+      tripTokens += state.tokens - before;
+    }
     while (state.tokens >= priceFactor(banner())) for (const g of pullWithTokens(state, 1, rng, banner())) seen[g.rank] ??= s / 60;
     for (let n = 0; n < 20; n += 1) {
       const got = pull(state, 1, rng, banner());
@@ -73,7 +109,7 @@ for (let run = 0; run < RUNS; run += 1) {
       seen[`#${state.remelts}`] = s / 60;
     }
     const mark = MARKS.indexOf(s / 60);
-    if (mark >= 0) samples[mark].push({ pulls: state.stats.capsules, ingots: state.ingots, earned: state.earned, stages: Object.values(state.achievements).reduce((a, b) => a + b, 0), income: teamIncome(state), team: Object.keys(state.team).length, ups: Object.values(state.upgrades).reduce((a, b) => a + b, 0) });
+    if (mark >= 0) samples[mark].push({ tripTokens, forever: foreverTeam(state).length, skills: Object.values(state.skills).reduce((a, b) => a + b, 0), finds: Object.keys(state.finds).length, pulls: state.stats.capsules, ingots: state.ingots, earned: state.earned, stages: Object.values(state.achievements).reduce((a, b) => a + b, 0), income: teamIncome(state), team: Object.keys(state.team).length, ups: Object.values(state.upgrades).reduce((a, b) => a + b, 0) });
   }
   for (const [k, v] of Object.entries(seen)) (firsts[k] ??= []).push(v);
 }
@@ -86,8 +122,12 @@ console.table(MARKS.map((m, i) => ({
   'персонажей': median(samples[i].map((x) => x.team)),
   'улучшений': median(samples[i].map((x) => x.ups)),
   'достижений': median(samples[i].map((x) => x.stages)),
+  'жетонов из походов': median(samples[i].map((x) => x.tripTokens)),
+  'навсегда': median(samples[i].map((x) => x.forever)),
+  'ступеней': median(samples[i].map((x) => x.skills)),
+  'находок': median(samples[i].map((x) => x.finds)),
   'слитков': median(samples[i].map((x) => x.ingots)),
   'слитков даст': ingotsFor(median(samples[i].map((x) => x.earned))),
 })));
-console.log('Первое появление, минуты (all — вся коллекция без SS, #N — переплавка):');
-console.table(Object.fromEntries(['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS', 'all', '#1', '#2', '#3', '#4', '#5', '#6'].map((k) => [k, { 'медиана': +median(firsts[k] ?? [NaN]).toFixed(1), 'в прогонах': firsts[k]?.length ?? 0 }])));
+console.log('Первое появление, минуты (all — вся коллекция без SS, trips — походы, #N — переплавка):');
+console.table(Object.fromEntries(['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS', 'all', 'trips', '#1', '#2', '#3', '#4', '#5', '#6'].map((k) => [k, { 'медиана': +median(firsts[k] ?? [NaN]).toFixed(1), 'в прогонах': firsts[k]?.length ?? 0 }])));

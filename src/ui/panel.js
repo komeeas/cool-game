@@ -1,5 +1,5 @@
 // Правая панель: вкладки, гача с улучшениями и команда.
-import { ABILITY_TEXT } from '../abilities.js';
+import { abilityText } from '../abilities.js';
 import { BANNER, CHARACTERS, DAILY, LOOKS, RANKS, SPECIAL_RANK, UPGRADES } from '../config.js';
 import {
   bonusChance, characterById, characterIncome, discountFactor, fusionChance, pityLimit, priceFactor, pullPrice,
@@ -7,6 +7,8 @@ import {
 } from '../game.js';
 import { formatDuration, formatNumber, formatPercent, plural } from '../format.js';
 import { lookStatus, wornLook } from '../looks.js';
+import { isForever } from '../forever.js';
+import { isAway } from '../trips.js';
 import { $, pinUrl, setText } from './dom.js';
 
 /** Как меняется эффект улучшения: [подпись, функция значения от состояния]. */
@@ -88,7 +90,8 @@ export function createPanel({ getBanner, onPull, onTokens, onUpgrade, onPick, on
     setText($('#banner-shift'), banner.name);
     setText($('#banner-name'), hero.name);
     $('#banner-hero').src = pinUrl(hero.id);
-    $('#banner-ability').innerHTML = `<b>${ABILITY_TEXT[hero.id][0]}.</b> ${ABILITY_TEXT[hero.id][1]}`;
+    const ability = abilityText(hero.id);
+    $('#banner-ability').innerHTML = `<b>${ability.name}.</b> ${ability.text}`;
     $('#banner-featured').innerHTML = banner.featured.map((id) => {
       const c = characterById[id];
       return `<li data-rank="${c.rank}"><b>${c.rank}</b><img src="${pinUrl(id)}" alt="${c.name}"></li>`;
@@ -103,13 +106,14 @@ export function createPanel({ getBanner, onPull, onTokens, onUpgrade, onPick, on
     if (onBanner) setText($('#banner-time'), `Ещё ${formatDuration(Math.max(60, (banner.endsAt - Date.now()) / 1000))}`);
   }
 
-  const teamModes = [[$('#mode-pins'), $('#team-pins')], [$('#mode-looks'), $('#team-looks')]];
+  const teamModes = [[$('#mode-pins'), $('#team-pins')], [$('#mode-looks'), $('#team-looks')], [$('#mode-trips'), $('#team-trips')]];
   for (const [button, part] of teamModes) {
     button.addEventListener('click', () => {
       for (const [other, view] of teamModes) {
         other.setAttribute('aria-pressed', String(view === part));
         view.hidden = view !== part;
       }
+      onTab();
     });
   }
   $('#looks').addEventListener('click', (e) => {
@@ -202,7 +206,7 @@ export function createPanel({ getBanner, onPull, onTokens, onUpgrade, onPick, on
       const body = `<span class="card-rank">${c.rank}</span><img src="${pinUrl(c.id, lv ? wornLook(state, c.id) : null)}" alt="" loading="lazy">`;
       return lv
         ? `<li><button type="button" class="card" data-rank="${c.rank}" data-id="${c.id}">${body}
-            <strong>${c.name}</strong><span>${c.rank === SPECIAL_RANK ? `Дней ${state.days}` : `Ур. ${lv}`} · ${formatNumber(characterIncome(withoutBoosts(state), c.id))}/&NoBreak;с</span></button></li>`
+            <strong>${c.name}</strong><span>${c.rank === SPECIAL_RANK ? `Дней ${state.days}` : `Ур. ${lv}`} · ${isAway(state, c.id) ? 'в походе' : `${formatNumber(characterIncome(withoutBoosts(state), c.id))}/&NoBreak;с`}</span>${isForever(state, c.id) ? '<em>Навсегда</em>' : ''}</button></li>`
         : `<li><div class="card locked" data-rank="${c.rank}">${body}<strong>${state.discovered[c.id] ? c.name : 'Не найден'}</strong><span>${state.discovered[c.id] ? 'Найди снова' : HOW_TO_GET[c.rank] ?? `Ранг ${c.rank}`}</span></div></li>`;
     }).join('');
     renderAffordable(state);

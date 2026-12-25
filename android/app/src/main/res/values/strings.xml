@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Капсулмон</string>
+    <string name="title_activity_main">Капсулмон</string>
+    <string name="package_name">com.komeeas.kapsulmon</string>
+    <string name="custom_url_scheme">com.komeeas.kapsulmon</string>
+</resources>

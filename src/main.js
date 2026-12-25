@@ -32,6 +32,9 @@ import { createPanel } from './ui/panel.js';
 import { createQuests } from './ui/quests.js';
 import { createReveal } from './ui/reveal.js';
 import { createStage } from './ui/stage.js';
+import { createTrips } from './ui/trips.js';
+import { improve, keep } from './forever.js';
+import { arrive, claimTrip, recallTrip, startTrip } from './trips.js';
 
 const TICK_MS = 100;
 const SAVE_MS = 5000;
@@ -76,6 +79,7 @@ const stage = createStage({
   onClick() {
     const click = clickCoin(state);
     sound.coin(click.big);
+    window.KapsulmonNative?.tap();
     renderTick();
     return click;
   },
@@ -106,6 +110,7 @@ const quests = createQuests({
 });
 
 const forge = createForge({
+  onPick: openCharacter,
   onRemelt: () => confirmRemelt(state, remeltGain(state), () => {
     const gained = remelt(state);
     if (!gained) return;
@@ -118,6 +123,31 @@ const forge = createForge({
     setTimeout(() => { if (active) showRemelted(state, gained); }, 900);
   }),
 });
+
+const tripDone = (result, play) => {
+  if (!result) return result;
+  play();
+  save();
+  renderAll();
+  return result;
+};
+// В Android-версии ближайшее возвращение из похода ставим напоминалкой на телефоне.
+function scheduleTripAlerts() {
+  const native = window.KapsulmonNative;
+  if (!native) return;
+  const going = Object.values(state.trips).filter((t) => !t.home && t.endsAt > Date.now());
+  if (going.length) native.notifyTrip(Math.min(...going.map((t) => t.endsAt)));
+  else native.cancelTrip();
+}
+const withAlerts = (result) => { if (result) scheduleTripAlerts(); return result; };
+const trips = createTrips({
+  getState: () => state,
+  onStart: (id, party) => withAlerts(tripDone(startTrip(state, id, party), sound.buy)),
+  onClaim: (id) => withAlerts(tripDone(claimTrip(state, id), sound.reward)),
+  onRecall: (id) => withAlerts(tripDone(recallTrip(state, id), sound.buy)),
+  onPick: openCharacter,
+});
+scheduleTripAlerts(); // поход, начатый в прошлый заход, тоже должен напомнить о себе
 
 const reveal = createReveal();
 
@@ -192,7 +222,18 @@ function showCapsules(results, again) {
 }
 
 function openCharacter(id) {
-  showCharacter(state, id, isOpen(state, 'looks') ? () => openLooks(id) : null);
+  const apply = (done, play) => {
+    if (!done) return;
+    play();
+    save();
+    renderAll();
+    openCharacter(id); // в том же окне сразу видно новое
+  };
+  showCharacter(state, id, {
+    onLooks: isOpen(state, 'looks') ? () => openLooks(id) : null,
+    onKeep: isOpen(state, 'keep') ? () => apply(keep(state, id), sound.reward) : null,
+    onImprove: () => apply(improve(state, id), sound.reward),
+  });
 }
 
 /** look — какой облик показать сразу, по умолчанию надетый. */
@@ -236,6 +277,7 @@ function renderTick() {
   panel.renderAffordable(state);
   quests.render(state);
   ads.render(state);
+  trips.render(state);
   forge.render(state);
   reveal.renderAffordable(state);
   guide.render();
@@ -279,6 +321,10 @@ function tick() {
     if (!ads.isWatching()) events.tick(state, seconds); // за рекламой событие не поймать
   }
   lastTick = now;
+  if (arrive(state, now)) { // кто-то вернулся из похода к монете
+    save();
+    renderAll();
+  }
   if (visit(state)) save(); // наступила полночь
   renderTick();
 }
@@ -325,6 +371,17 @@ $('#transfer').addEventListener('click', () => showTransfer({
     menu.close();
     // Окно подтверждения закрывается этим же кликом, итог показываем после него.
     setTimeout(() => { if (active) (earned.amount > 0 ? showOffline(state, earned) : showLoaded()); });
+  },
+}));
+
+$('#promo').addEventListener('click', () => showPromo({
+  onRedeem(code) {
+    const result = redeemPromo(state, code);
+    if (result.error) return result;
+    sound.reward();
+    save();
+    renderAll();
+    return result;
   },
 }));
 

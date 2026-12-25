@@ -76,7 +76,7 @@
       <div class="tabs" role="tablist">
         <button type="button" role="tab" id="tab-gacha" aria-controls="view-gacha" aria-selected="true">Гача</button>
         <button type="button" role="tab" id="tab-quests" data-open="quests" aria-controls="view-quests" aria-selected="false" tabindex="-1">Задания<span class="badge" id="quest-badge" hidden></span></button>
-        <button type="button" role="tab" id="tab-team" data-open="team" aria-controls="view-team" aria-selected="false" tabindex="-1">Команда</button>
+        <button type="button" role="tab" id="tab-team" data-open="team" aria-controls="view-team" aria-selected="false" tabindex="-1">Команда<span class="badge" id="team-badge" hidden></span></button>
         <button type="button" role="tab" id="tab-forge" data-open="forge" aria-controls="view-forge" aria-selected="false" tabindex="-1">Плавка</button>
       </div>
 
@@ -159,6 +159,7 @@
         <div class="modes" role="group" aria-label="Что показать" data-open="looks">
           <button type="button" id="mode-pins" aria-pressed="true">Персонажи</button>
           <button type="button" id="mode-looks" aria-pressed="false">Облики</button>
+          <button type="button" id="mode-trips" aria-pressed="false" data-open="trips">Походы<span class="badge" id="trips-badge" hidden></span></button>
         </div>
         <div id="team-pins">
           <h2>Найдено <span id="found"></span></h2>
@@ -169,6 +170,14 @@
           <h2>Куплено <span id="looks-count"></span></h2>
           <p class="team-hint">Облик меняет вид персонажа, доход остаётся прежним. <b id="looks-tokens"></b></p>
           <ul class="collection" id="looks"></ul>
+        </div>
+        <div id="team-trips" hidden>
+          <h2 id="finds-count"></h2>
+          <p class="team-hint">Походы идут, даже когда игра закрыта. Ходят в них только те, кто с тобой навсегда. Каждая находка прибавляет доход.</p>
+          <ul id="trips"></ul>
+          <h2 class="skills-head">Способности <span id="fragments"></span></h2>
+          <p class="team-hint">За фрагменты из походов улучшай способности тех, кто с тобой навсегда.</p>
+          <ul class="collection" id="skills"></ul>
         </div>
       </div>
 
@@ -191,7 +200,12 @@
         <button type="button" class="main-button" id="remelt"></button>
         <div class="trade">
           <div><h3>Сгорит</h3><ul><li>Монеты</li><li>Команда и уровни</li><li>Улучшения гачи</li><li>Поручения</li></ul></div>
-          <div><h3>Останется</h3><ul><li>Слитки и их бонус</li><li>Жетоны и облики</li><li>Достижения</li><li>Персонажи SS, но с 1 уровня</li><li>Черепаха и её дни</li></ul></div>
+          <div><h3>Останется</h3><ul><li>Слитки и их бонус</li><li>Жетоны и облики</li><li>Достижения и находки</li><li>Фрагменты и способности</li><li>Персонажи навсегда и SS, но с 1 уровня</li><li>Черепаха и её дни</li></ul></div>
+        </div>
+        <div id="keep-part" data-open="keep">
+          <h2>Навсегда в команде</h2>
+          <p class="team-hint">Купленные за слитки не сгорают при переплавке: они остаются с 1 уровня. Потраченные слитки продолжают прибавлять доход. <b id="keep-count"></b></p>
+          <ul class="collection" id="keep-list"></ul>
         </div>
       </div>
     </section>
@@ -207,6 +221,7 @@
     <div class="title-actions">
       <button type="button" class="main-button" id="play" autofocus></button>
       <button type="button" class="ghost-button" id="transfer">Перенести сохранение</button>
+      <button type="button" class="ghost-button" id="promo">Ввести промокод</button>
       <button type="button" class="ghost-button" id="about">Об игре</button>
       <button type="button" class="text-button" id="reset">Начать заново</button>
     </div>
