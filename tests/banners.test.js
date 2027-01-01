@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { bannerAt } from '../src/banners.js';
 import { BANNER, BANNERS, CHARACTERS, OFFLINE, PRESTIGE, RANKS, UPGRADES } from '../src/config.js';
 import {
-  bonusChance, characterById, collectOffline, createState, fusionChance, pull, pullPrice, pullWithTokens, pullsToSS,
+  SAVE_VERSION, bonusChance, characterById, collectOffline, createState, fusionChance, pull, pullPrice, pullsToSS,
   rankOdds, restoreState, teamIncome, upgradeCost,
 } from '../src/game.js';
 import { remelt } from '../src/prestige.js';
@@ -59,12 +59,9 @@ test('показанные шансы баннера совпадают с фа�
   assert.equal(count.whale, count.SS);
 });
 
-test('капсула баннера вдвое дороже в монетах и жетонах', () => {
+test('капсула баннера вдвое дороже обычной', () => {
   const s = Object.assign(createState(0), { pulls: 30, tokens: 3 });
   assert.equal(pullPrice(s, 10, space), 2 * pullPrice(s, 10));
-  assert.equal(pullWithTokens(s, 2, seq(0), space), null);
-  assert.equal(pullWithTokens(s, 1, seq(0), space).length, 1);
-  assert.equal(s.tokens, 1);
   s.coins = pullPrice(s, 1, space) - 1;
   assert.equal(pull(s, 1, seq(0), space), null);
   s.coins += 1;
@@ -86,11 +83,12 @@ test('гарант SS срабатывает на обещанной капсу�
   assert.equal(pullsToSS(saved), BANNER.pity);
 });
 
-test('переплавка оставляет SS с 1 уровня и счёт до гаранта', () => {
+test('переплавка оставляет команду с уровнями и счёт до гаранта', () => {
   const s = Object.assign(createState(0), { earned: PRESTIGE.unlock, ssPity: 50, team: { whale: 7, goose: 3 } });
   remelt(s);
-  assert.deepEqual(s.team, { whale: 1 });
+  assert.deepEqual(s.team, { whale: 7, goose: 3 });
   assert.equal(s.ssPity, 50);
+  assert.equal(s.earned, 0);
 });
 
 test('способности новых персонажей', () => {
@@ -110,8 +108,9 @@ test('способности новых персонажей', () => {
   assert.equal(phoenix.tokens - plain.tokens, 15);
 });
 
-test('старое сохранение открывается: новых персонажей нет, счёт SS с нуля', () => {
-  const s = restoreState({ version: 1, economy: 2, team: { sock: 3 }, stats: {}, achievements: { found: 4, ranks: 7 } }, 1);
-  assert.deepEqual([s.ssPity, s.achievements.found, s.achievements.ranks, s.team], [0, 4, 7, { sock: 3 }]);
+test('сохранение помнит уровни и счёт SS, а версия прошлой игры стирается', () => {
+  const s = restoreState({ version: SAVE_VERSION, team: { sock: 3 }, stats: {}, achievements: { found: 4, ranks: 7 }, ssPity: 12 }, 1);
+  assert.deepEqual([s.ssPity, s.achievements.found, s.achievements.ranks, s.team], [12, 4, 7, { sock: 3 }]);
   assert.equal(RANKS.at(-1).id, 'SS');
+  assert.deepEqual(restoreState({ version: 1, team: { sock: 3 } }, 1).team, {});
 });

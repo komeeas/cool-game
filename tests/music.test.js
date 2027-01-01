@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createState, restoreState } from '../src/game.js';
+import { SAVE_VERSION, createState, restoreState } from '../src/game.js';
 import { BAR, CHORDS, createScore, LOOP_BEATS, midi } from '../src/score.js';
 import { LOOP_FRAMES, RATE, renderLoop } from '../src/synth.js';
 import { exportCode } from '../src/transfer.js';
@@ -57,8 +57,8 @@ test('первая нота мелодии звучит на своей высо
 
 test('музыка — настройка устройства: сохраняется, но в код не попадает', () => {
   assert.equal(createState().music, true);
-  assert.equal(restoreState({ version: 1, music: false }).music, false);
-  assert.equal(restoreState({ version: 1, muted: true }).music, false, 'в старом сохранении звук был выключен');
-  assert.equal(restoreState({ version: 1, muted: true, music: true }).music, true);
+  assert.equal(restoreState({ version: SAVE_VERSION, music: false }).music, false);
+  assert.equal(restoreState({ version: SAVE_VERSION, muted: true }).music, false, 'в старом сохранении звук был выключен');
+  assert.equal(restoreState({ version: SAVE_VERSION, muted: true, music: true }).music, true);
   assert.ok(!('music' in JSON.parse(atob(exportCode(createState()).split(':')[1]))));
 });

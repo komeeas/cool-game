@@ -188,11 +188,6 @@ body:has(dialog[open]) :is(.visitor, .visitor img) { animation-play-state: pause
 .pull-button:not(:disabled):active, .main-button:active, .again-button:active, .buy:not(:disabled):active { transform: scale(.97); }
 @media (hover: hover) { .pull-button:not(:disabled):hover { background: #bd2115; } }
 
-.token-button { display: flex; justify-content: space-between; align-items: center; min-height: 50px; padding: 0 18px; border-radius: 18px; background: var(--gold); font-weight: 700; text-align: left; }
-.token-button:disabled { background: var(--soft); color: var(--muted); }
-.token-button b { font: 400 18px/1 var(--display); }
-@media (hover: hover) { .token-button:not(:disabled):hover { background: #ffb700; } }
-
 .bar { height: 8px; border-radius: 4px; background: var(--soft); overflow: hidden; }
 .bar::before { content: ''; display: block; height: 100%; border-radius: 4px; background: #ff74b1; transform-origin: left; transform: scaleX(var(--fill, 0)); transition: transform .3s; }
 
@@ -314,8 +309,16 @@ body:has(dialog[open]) :is(.visitor, .visitor img) { animation-play-state: pause
 .ability .pips i { background: rgb(255 255 255 / .25); }
 .ability .pips i.on { background: #4fe0cf; }
 .deal { margin-top: 14px; }
-#info :is(#keep, #improve) { width: 100%; margin-top: 12px; }
-#info :is(#keep, #improve) + .muted { margin-top: 6px; }
+#info #improve { width: 100%; margin-top: 12px; }
+#info #improve + .muted { margin-top: 6px; }
+/* Прокачка уровня в карточке персонажа */
+.level-box { margin-top: 14px; padding: 14px; border-radius: 18px; background: var(--soft); text-align: left; }
+.level-note { font-size: 15px; line-height: 1.35; }
+.level-box .bar { margin-top: 8px; }
+.level-box .row { margin-top: 10px; gap: 8px; }
+.level-box .buy { flex: 1; min-width: 0; min-height: 48px; padding: 0 8px; font-size: 15px; }
+.level-box .buy small { font-size: 11px; }
+.level-max { margin-top: 14px; font-weight: 700; }
 .main-button.with-icon { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .main-button:disabled .fragment { filter: grayscale(1); opacity: .5; }
 #keep-part { margin-top: 26px; }
@@ -621,7 +624,6 @@ dialog { border: 0; padding: 0; color: var(--ink); }
   .view { padding: 14px 16px 24px; }
   .pull { grid-template-columns: 104px 1fr; gap: 14px; }
   .pull-button { min-height: 54px; padding: 6px 14px; }
-  .token-button { padding: 0 14px; }
   .collection { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
   .odds { gap: 4px; }
   .odds.wide { grid-template-columns: repeat(4, 1fr); }

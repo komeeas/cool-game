@@ -6,7 +6,7 @@ import {
   advance, characterIncome, clickCoin, clickInterval, clickPower, collectOffline, createState, playerClickValue, pullPrice,
   restoreState, teamIncome, totalLuck,
 } from '../src/game.js';
-import { remelt, remeltGain } from '../src/prestige.js';
+import { remelt, remeltGain, unlockFor } from '../src/prestige.js';
 import { fillOrders } from '../src/quests.js';
 
 const withTeam = (...ids) => Object.assign(createState(0), { team: Object.fromEntries(ids.map((id) => [id, 1])) });
@@ -106,13 +106,16 @@ test('Кот снижает цену, Рыбка даёт удачу, Ёж со�
 
 test('Дракон добавляет слитки, только если он в команде', () => {
   const s = withTeam('sock');
-  s.earned = PRESTIGE.unlock;
+  s.earned = unlockFor(s.remelts);
   assert.equal(remeltGain(s), 3);
   s.team.dragon = 1;
   assert.equal(remeltGain(s), 4);
   assert.equal(remelt(s), 4);
-  s.earned = PRESTIGE.unlock;
-  assert.equal(remeltGain(s), 3);
+  // после переплавки порог вырос, поэтому тот же заработок уже не даёт слитков
+  s.earned = unlockFor(s.remelts) - 1;
+  assert.equal(remeltGain(s), 0);
+  s.earned = unlockFor(s.remelts);
+  assert.equal(remeltGain(s), 4, 'Дракон всё ещё в команде: он никуда не пропал');
   s.earned = 0; s.team.dragon = 1;
   assert.equal(remeltGain(s), 0);
 });

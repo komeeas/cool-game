@@ -3,8 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { CHARACTERS, FIND_INCOME, PARTY_SIZE, PRESTIGE, SPECIAL_RANK, TRIP_POWER, TRIPS } from '../src/config.js';
 import { play } from '../src/events.js';
-import { KEEPABLE } from '../src/forever.js';
-import { characterIncome, collectOffline, createState, discountFactor, restoreState, teamIncome } from '../src/game.js';
+import { SAVE_VERSION, characterIncome, collectOffline, createState, discountFactor, restoreState, teamIncome } from '../src/game.js';
 import { remelt } from '../src/prestige.js';
 import { achievementView } from '../src/quests.js';
 import { exportCode, readCode } from '../src/transfer.js';
@@ -14,10 +13,8 @@ import {
 
 const HOUR = 3600e3;
 const mark = (ids, value) => Object.fromEntries(ids.map((id) => [id, value]));
-/** Команда, где все куплены навсегда. */
-const withTeam = (...ids) => Object.assign(createState(0), {
-  team: mark(ids, 1), kept: mark(ids.filter((id) => KEEPABLE.some((c) => c.id === id)), true),
-});
+/** Команда: все выпавшие остаются навсегда, поэтому ходить в походы могут все. */
+const withTeam = (...ids) => Object.assign(createState(0), { team: mark(ids, 1) });
 const near = (a, b) => assert.ok(Math.abs(a - b) <= Math.max(1, b * 1e-6), `${a} ≈ ${b}`);
 
 test('походы: у каждого персонажа ровно один родной маршрут, у находок есть картинки', () => {
@@ -44,13 +41,12 @@ test('походы: ушедшие не кликают, их способнос�
   assert.equal(startTrip(s, 'mine', ['goose'], 0), false, 'маршрут занят');
 });
 
-test('походы: ходят только SS, Черепаха и купленные навсегда', () => {
+test('походы: ходят все, кто выпал, и хотя бы один остаётся у монеты', () => {
   const s = withTeam('whale', 'turtle', 'cat', 'goose');
-  delete s.kept.goose;
-  assert.deepEqual(readyToGo(s), ['whale', 'turtle', 'cat']);
-  assert.equal(canStart(s, 'sea', ['goose']), false);
+  assert.deepEqual(readyToGo(s), ['whale', 'turtle', 'cat', 'goose']);
+  assert.equal(canStart(s, 'mine', ['whale', 'turtle', 'cat', 'goose']), false, 'всех отправлять нельзя');
   assert.equal(startTrip(s, 'sea', ['whale', 'turtle', 'cat'], 0), true, 'у монеты остаётся Гусь');
-  assert.deepEqual(readyToGo(s), []);
+  assert.deepEqual(readyToGo(s), ['goose']);
 });
 
 test('походы: через срок отряд сам возвращается к монете, добыча ждёт', () => {
@@ -119,13 +115,12 @@ test('походы: офлайн ушедшие зарабатывают тол�
   assert.equal(isAway(long, 'cat'), false, 'вернулся, даже если это после лимита офлайна');
 });
 
-test('походы: переплавка поход не прерывает и никого больше не держит', () => {
+test('походы: переплавка поход не прерывает', () => {
   const s = Object.assign(withTeam('whale', 'cat', 'hamster'), { earned: PRESTIGE.unlock });
-  delete s.kept.hamster;
   s.finds.acorn = true;
   startTrip(s, 'sea', ['whale', 'cat'], 0);
   remelt(s);
-  assert.deepEqual(activeTeam(s), ['whale', 'cat']);
+  assert.deepEqual(activeTeam(s), ['hamster'], 'ушедшие всё ещё в походе');
   assert.equal(tripStatus(s, 'sea', HOUR), 'going');
   assert.equal(s.finds.acorn, true);
   assert.ok(claimTrip(s, 'sea', () => 0, 4 * HOUR).find);
@@ -147,7 +142,7 @@ test('походы: сохранение и код помнят всё, бито
   for (const copy of [restoreState(JSON.parse(JSON.stringify(s)), 1000), readCode(exportCode(s, 1000), 1000).state]) {
     assert.deepEqual([copy.trips, copy.finds], [s.trips, s.finds]);
   }
-  const broken = restoreState({ version: 1, team: { cat: 1 }, trips: { forest: { party: ['нет', 'cat', 'cat'], endsAt: 5 }, sea: { party: 'cat', endsAt: 5 }, mine: { party: ['cat'] }, x: 1 }, finds: { gold: true } }, 1);
+  const broken = restoreState({ version: SAVE_VERSION, team: { cat: 1 }, trips: { forest: { party: ['нет', 'cat', 'cat'], endsAt: 5 }, sea: { party: 'cat', endsAt: 5 }, mine: { party: ['cat'] }, x: 1 }, finds: { gold: true } }, 1);
   assert.deepEqual([broken.trips, broken.finds], [{ forest: { party: ['cat'], endsAt: 5, home: false } }, {}]);
   s.trips.forest.endsAt = 1e12;
   arrive(s, 0);

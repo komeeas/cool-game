@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { access } from 'node:fs/promises';
 import { LOOKS, PRESTIGE } from '../src/config.js';
-import { characterById, createState, restoreState, teamIncome } from '../src/game.js';
+import { SAVE_VERSION, characterById, createState, restoreState, teamIncome } from '../src/game.js';
 import { buyLook, looksOf, lookStatus, wearLook, wornLook } from '../src/looks.js';
 import { remelt } from '../src/prestige.js';
 import { exportCode, readCode } from '../src/transfer.js';
@@ -64,7 +64,7 @@ test('облики переживают переплавку, сохранени
 });
 
 test('битое сохранение не даёт обликов', () => {
-  const s = restoreState({ version: 1, looks: { 'cat-newyear': 1, nope: true, 'goose-pirate': true }, worn: { cat: 'cat-newyear', goose: 'cat-newyear', nope: 'x' } });
+  const s = restoreState({ version: SAVE_VERSION, looks: { 'cat-newyear': 1, nope: true, 'goose-pirate': true }, worn: { cat: 'cat-newyear', goose: 'cat-newyear', nope: 'x' } });
   assert.deepEqual([s.looks, s.worn], [{ 'goose-pirate': true }, {}]);
-  assert.deepEqual([restoreState({ version: 1 }).looks, restoreState({ version: 1, looks: null, worn: 5 }).worn], [{}, {}]);
+  assert.deepEqual([restoreState({ version: SAVE_VERSION }).looks, restoreState({ version: SAVE_VERSION, looks: null, worn: 5 }).worn], [{}, {}]);
 });

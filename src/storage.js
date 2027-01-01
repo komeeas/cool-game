@@ -1,10 +1,30 @@
 import { restoreState } from './game.js';
 
-let KEY = 'cool-game:save';
-const OWNER_KEY = 'cool-game:tab';
+/** Все сохранения этой версии игры живут под своим префиксом. */
+const PREFIX = 'cool-game:v3';
+let KEY = `${PREFIX}:save`;
+const OWNER_KEY = `${PREFIX}:tab`;
+
+/**
+ * Старые сохранения (до переделки гачи) у всех стираются: игра начинается заново.
+ * Ключи прежних версий начинаются с cool-game:, но не с нового префикса.
+ */
+function purgeOld() {
+  try {
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (key) keys.push(key);
+    }
+    for (const key of keys) {
+      if (key.startsWith('cool-game:') && !key.startsWith(`${PREFIX}:`)) localStorage.removeItem(key);
+    }
+  } catch { /* приватный режим: чистить нечего */ }
+}
+purgeOld();
 
 /** Отдельное место для сохранений, например своё у каждого пользователя ВКонтакте. */
-export function useSlot(name) { KEY = `cool-game:${name}`; }
+export function useSlot(name) { KEY = `${PREFIX}:${name}`; }
 
 function read() {
   try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; }

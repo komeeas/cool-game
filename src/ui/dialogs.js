@@ -1,13 +1,12 @@
 import { abilityNumber, abilityText, daysBonus, offlineRate } from '../abilities.js';
-import { PRESTIGE, SKILL_PRICES, SPECIAL_RANK, SUPPORT } from '../config.js';
-import {
-  canImprove, canKeep, foreverTeam, freeIngots, isForever, KEEPABLE, keepPrice, keepStatus, skillLevel, skillPrice,
-} from '../forever.js';
+import { LEVEL, PRESTIGE, SKILL_PRICES, SPECIAL_RANK, SUPPORT } from '../config.js';
+import { canImprove, foreverTeam, skillLevel, skillPrice } from '../forever.js';
 import { dailyWeek, pendingDays, rewardOf } from '../daily.js';
 import {
-  achievementMultiplier, characterById, characterIncome, clickInterval, clickPower, ingotMultiplier, nextMilestone,
-  prestigeLuck,
+  achievementMultiplier, affordableLevels, characterById, characterIncome, clickInterval, clickPower, ingotMultiplier,
+  levelCost, levelGain, levelMultiplier, prestigeLuck,
 } from '../game.js';
+import { unlockFor } from '../prestige.js';
 import { formatDuration, formatNumber, formatPercent, plural } from '../format.js';
 import { isAway } from '../trips.js';
 import { lookById, looksOf, lookStatus, wornLook } from '../looks.js';
@@ -46,21 +45,35 @@ function abilityBlock(id, state) {
   const level = skillLevel(state, id);
   const now = id === 'turtle' ? `<p class="ability-now">Ты в игре ${dayWord(state.days)}: +${formatPercent(daysBonus(state))}</p>` : '';
   return `<div class="ability"><h3>${name}</h3><p>${text}</p>${now}
-    ${isForever(state, id) && (level || state.fragments || state.stats.trips) ? `<p class="skill">
+    ${state.team[id] ? `<p class="skill">
       <span class="pips" role="img" aria-label="Улучшена ${level} из ${SKILL_PRICES.length}">${SKILL_PRICES.map((_, i) => `<i ${i < level ? 'class="on"' : ''}></i>`).join('')}</span>
       ${level < SKILL_PRICES.length ? `Дальше ${abilityNumber(state, id)} → ${abilityNumber(state, id, 1)}` : 'Улучшена полностью'}</p>` : ''}</div>`;
 }
 
-/** Покупка навсегда или улучшение способности: что из этого сейчас возможно с персонажем. */
-function foreverBlock(state, id, canBuy) {
-  if (!isForever(state, id)) {
-    if (!canBuy || keepStatus(state, id) !== 'sale') return '';
-    const price = keepPrice(id);
-    const lack = price - freeIngots(state);
-    return `<p class="deal">Можно оставить навсегда: не сгорит при переплавке, сможет ходить в походы и улучшать способность.</p>
-      <button type="button" class="main-button" id="keep" ${canKeep(state, id) ? '' : 'disabled'}>Оставить за ${price} ${ingotWord(price)}</button>
-      ${lack > 0 ? `<p class="muted">Не хватает ${lack} ${plural(lack, 'слитка', 'слитков', 'слитков')}. Их даёт переплавка.</p>` : ''}`;
+/** Прокачка уровня за монеты и улучшение способности: что сейчас можно сделать с персонажем. */
+function levelBlock(state, id) {
+  const level = state.team[id] ?? 0;
+  if (!level) return '<p class="deal">Ещё не выпадал. Найдётся в капсуле — и останется в команде навсегда.</p>';
+  if (level >= LEVEL.max) {
+    return `<p class="level-note">Уровень ${formatNumber(LEVEL.max)} — это максимум. Дальше растят только способность и облики.</p>`;
   }
+  const price1 = levelCost(state, id, 1);
+  const price10 = levelCost(state, id, 10) ?? 0;
+  const many = affordableLevels(state, id);
+  const cheap = `${formatNumber(price1)}`;
+  return `<div class="level-box">
+    <p class="level-note">Уровень <b>${formatNumber(level)}</b> из ${formatNumber(LEVEL.max)}: сила ×${formatNumber(levelMultiplier(level))}, каждый новый уровень +${formatPercent(levelGain())}.</p>
+    <div class="bar" aria-hidden="true" style="--fill:${(level / LEVEL.max).toFixed(3)}"></div>
+    <div class="row">
+      <button type="button" class="buy" id="level-1" ${state.coins < price1 ? 'disabled' : ''}>+1<small>${cheap}</small></button>
+      <button type="button" class="buy" id="level-10" ${state.coins < price10 ? 'disabled' : ''}>+10<small>${formatNumber(price10)}</small></button>
+      <button type="button" class="buy" id="level-max" ${many.levels < 1 ? 'disabled' : ''}>На все монеты<small>${many.levels ? `${many.levels} ур. за ${formatNumber(many.price)}` : 'мало монет'}</small></button>
+    </div>
+    <p class="muted">Уровни покупаются за монеты. У тебя ${formatNumber(state.coins)}.</p>
+  </div>`;
+}
+
+function skillBlock(state, id) {
   const price = skillPrice(state, id);
   if (price === null || !(state.fragments || skillLevel(state, id) || state.stats.trips)) return '';
   const lack = price - state.fragments;
@@ -69,36 +82,41 @@ function foreverBlock(state, id, canBuy) {
 }
 
 /**
- * onLooks открывает облики персонажа, null — облики ещё не открылись. onKeep покупает его навсегда (null — рано),
- * onImprove улучшает способность. Если персонажа сейчас нет в команде, показывает его на 1 уровне.
+ * onLooks открывает облики персонажа, null — облики ещё не открылись. onImprove улучшает способность,
+ * onLevel(count) покупает уровни за монеты. count = LEVEL.max — «до предела».
+ * Если персонажа пока нет в команде, показывает, как он выглядит и где его искать.
  */
-export function showCharacter(current, id, { onLooks, onKeep, onImprove }) {
+export function showCharacter(state, id, { onLooks, onImprove, onLevel }) {
   const c = characterById[id];
-  const absent = !current.team[id];
-  const state = absent ? { ...current, team: { ...current.team, [id]: 1 } } : current;
-  const level = state.team[id];
-  const next = nextMilestone(level);
+  const owned = (state.team[id] ?? 0) > 0;
+  // Не выпавшего показываем так, как он выглядел бы с первого уровня.
+  const shown = owned ? state : { ...state, team: { ...state.team, [id]: 1 } };
   const special = c.rank === SPECIAL_RANK;
   show(`
     <div class="profile" data-rank="${c.rank}"><span class="card-rank">${c.rank}</span><img src="${pinUrl(id, wornLook(state, id))}" alt=""></div>
     <h2>${c.name}</h2>
     <p>${c.note}</p>
     ${isAway(state, id) ? '<p class="away-note">Сейчас в походе: не кликает, способность не работает.</p>' : ''}
-    ${state.kept[id] ? '<p class="away-note">С тобой навсегда, даже после переплавки.</p>' : ''}
+    ${owned ? '<p class="away-note">В команде навсегда: переплавка его не забирает.</p>' : ''}
     ${abilityBlock(id, state)}
-    ${foreverBlock(current, id, Boolean(onKeep))}
+    ${onLevel ? levelBlock(state, id) : ''}
+    ${skillBlock(state, id)}
     <dl>
-      ${special ? `<div><dt>Дней в игре</dt><dd>${state.days}</dd></div>` : `<div><dt>Уровень</dt><dd>${level}</dd></div>`}
-      <div><dt>За клик</dt><dd>${formatNumber(clickPower(state, id))}</dd></div>
-      <div><dt>Клик раз в</dt><dd>${String(Number(clickInterval(state, id).toFixed(2))).replace('.', ',')} с</dd></div>
-      <div><dt>Доход</dt><dd>${formatNumber(characterIncome(state, id))}/с</dd></div>
+      ${owned ? `<div><dt>Уровень</dt><dd>${formatNumber(state.team[id])} из ${formatNumber(LEVEL.max)}</dd></div>` : ''}
+      ${special ? `<div><dt>Дней в игре</dt><dd>${state.days}</dd></div>` : ''}
+      <div><dt>За клик</dt><dd>${formatNumber(clickPower(shown, id))}</dd></div>
+      <div><dt>Клик раз в</dt><dd>${String(Number(clickInterval(shown, id).toFixed(2))).replace('.', ',')} с</dd></div>
+      <div><dt>Доход</dt><dd>${formatNumber(characterIncome(shown, id))}/с</dd></div>
     </dl>
-    <p class="muted">${special ? 'Доход растёт с каждым новым днём в игре. При переплавке она остаётся с тобой.' : absent ? 'Сейчас не в команде. Если оставить навсегда, придёт сразу, с 1 уровня.' : next ? `На ${next} уровне доход удвоится. Уровень растёт за дубли.` : 'Все удвоения дохода получены.'}</p>
+    ${owned ? '' : '<p class="muted">Цифры — какими они будут с первого уровня.</p>'}
     ${onLooks && looksOf(id).length ? '<button type="button" class="quiet-button wide" id="open-looks">Сменить облик</button>' : ''}
     <button type="button" class="quiet-button wide" data-close>Закрыть</button>`);
   $('#open-looks')?.addEventListener('click', onLooks);
-  $('#keep')?.addEventListener('click', onKeep);
   $('#improve')?.addEventListener('click', onImprove);
+  for (const count of [1, 10, LEVEL.max]) {
+    const button = $(`#level-${count === LEVEL.max ? 'max' : count}`);
+    button?.addEventListener('click', () => onLevel(count));
+  }
 }
 
 /** Примерка обликов одного персонажа: сначала показывает, потом предлагает купить или надеть. */
@@ -180,7 +198,7 @@ function showSpecial(state, { character }) {
   show(`
     <div class="profile" data-rank="${c.rank}"><span class="card-rank">${c.rank}</span><img src="${pinUrl(character)}" alt=""></div>
     <h2>${c.name} теперь в команде</h2>
-    <p>Её нельзя выбить из капсул. При переплавке она остаётся с тобой.</p>
+    <p>Её нельзя выбить из капсул, но она остаётся с тобой навсегда. Уровни покупаются за монеты, как у всех.</p>
     ${abilityBlock(character, state)}
     <button type="button" class="main-button" data-close autofocus>Принять в команду</button>`);
 }
@@ -298,8 +316,8 @@ function confirmLoad(current, loaded, onConfirm) {
       <tbody>
         ${row('Монеты', (s) => formatNumber(Math.floor(s.coins)))}
         ${row('Найдено персонажей', (s) => Object.keys(s.discovered).length)}
-        ${row('Слитки', (s) => formatNumber(freeIngots(s)))}
-        ${row('Персонажи навсегда', (s) => foreverTeam(s).length)}
+        ${row('Слитки', (s) => formatNumber(s.ingots))}
+        ${row('Персонажи', (s) => foreverTeam(s).length)}
         ${row('За достижения', (s) => `+${formatPercent(achievementMultiplier(s) - 1)}`)}
       </tbody>
     </table>
@@ -319,10 +337,10 @@ export function showLoaded() {
 
 export function confirmRemelt(state, gained, onConfirm) {
   const names = foreverTeam(state).map((id) => characterById[id].name);
-  const stay = names.length > 4 ? `${names.length} ${plural(names.length, 'персонаж', 'персонажа', 'персонажей')} навсегда` : names.join(', ');
+  const stay = names.length > 4 ? `${names.length} ${plural(names.length, 'персонаж', 'персонажа', 'персонажей')}` : names.join(', ');
   show(`
     <h2>Переплавить монету?</h2>
-    <p>Монеты, команда и улучшения сгорят.${stay ? ` Останутся с 1 уровня: ${stay}.` : ''} Взамен навсегда: ${formatNumber(gained)} ${ingotWord(gained)}, это +${formatPercent(gained * PRESTIGE.incomePerIngot)} к доходу.</p>
+    <p>Монеты, капсулы и поручения сгорят.${stay ? ` Останутся навсегда и с теми же уровнями: ${stay}.` : ''} Взамен навсегда: ${formatNumber(gained)} ${ingotWord(gained)}, это +${formatPercent(gained * PRESTIGE.incomePerIngot)} к доходу. Следующий заход потребует заработать ${formatNumber(unlockFor(state.remelts + 1))}.</p>
     <div class="row">
       <button type="button" class="quiet-button" data-close autofocus>Пока нет</button>
       <button type="button" class="main-button" id="confirm-remelt" data-close>Переплавить</button>
@@ -335,8 +353,8 @@ export function showRemelted(state, gained) {
   show(`
     <h2>+${formatNumber(gained)} ${ingotWord(gained)}</h2>
     <p>Монета отлита заново. Теперь слитки дают +${formatPercent(ingotMultiplier(state.ingots) - 1)} к доходу, а переплавки +${luck} к удаче.</p>
-    ${state.tokens ? `<p>Жетоны на месте: ${formatNumber(state.tokens)}. С них удобно начать новую команду.</p>` : ''}
-    ${KEEPABLE.some((c) => canKeep(state, c.id)) ? '<p>За слитки в «Плавке» можно оставить персонажа навсегда. Прибавка к доходу от них сохранится.</p>' : ''}
+    <p>Команда на месте — ${foreverTeam(state).length} ${plural(foreverTeam(state).length, 'персонаж', 'персонажа', 'персонажей')} с теми же уровнями, улучшения гачи тоже остались.</p>
+    <p>Следующая переплавка ждёт ${formatNumber(unlockFor(state.remelts))} заработанных монет за заход.</p>
     <button type="button" class="main-button" data-close>Начать новый заход</button>`);
 }
 

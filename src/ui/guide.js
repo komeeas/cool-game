@@ -16,7 +16,7 @@ const STEPS = {
     action: 'Посмотреть команду', target: ['#tab-team'],
   },
   upgrades: {
-    text: 'Открылись улучшения: за монеты меняют гачу, а за печати с боссов усиливают боевой отряд. Переключатель — на вкладке «Гача».',
+    text: 'Открылись улучшения гачи: за жетоны они навсегда делают капсулы удачнее и дешевле.',
     action: 'Показать улучшения', target: ['#tab-gacha', '#mode-coins'],
   },
   quests: {
@@ -35,12 +35,12 @@ const STEPS = {
     text: 'Открылись облики. За жетоны можно переодеть персонажей, которых ты уже нашёл.',
     action: 'Показать облики', target: ['#tab-team', '#mode-looks'],
   },
-  keep: {
-    text: 'У тебя появились слитки. За них можно оставить персонажа навсегда, и переплавка его не заберёт.',
-    action: 'Выбрать персонажа', target: ['#tab-forge', '#keep-part'],
+  level: {
+    text: 'Персонажа можно прокачать за монеты, до 1000 уровня. Открой его в «Команде» и подними уровень.',
+    action: 'Открыть команду', target: ['#tab-team', '#mode-pins'],
   },
   trips: {
-    text: 'С тобой уже трое навсегда, и для них открылись походы. Они теперь на вкладке «Активности»: отправь отряд перед выходом из игры, и он принесёт жетоны и фрагменты.',
+    text: 'С тобой уже трое, и для них открылись походы. Они теперь на вкладке «Активности»: отправь отряд перед выходом из игры, и он принесёт жетоны и фрагменты.',
     action: 'Показать походы', target: ['#tab-team', '#mode-acts', '#act-trips-card'],
   },
   boss: {
@@ -52,7 +52,7 @@ const STEPS = {
     action: 'Показать печати', target: ['#tab-gacha', '#mode-sigils'],
   },
   forge: {
-    text: `Открылась плавка. Когда заработаешь ${formatNumber(PRESTIGE.unlock)}, монету можно переплавить и начать заново с постоянной прибавкой к доходу.`,
+    text: `Открылась плавка. Когда заработаешь ${formatNumber(PRESTIGE.unlock)} за заход, монету можно переплавить и получить слитки с постоянной прибавкой к доходу.`,
     action: 'Открыть плавку', target: ['#tab-forge'],
   },
 };
@@ -81,7 +81,7 @@ export function createGuide({ getState, onLearn }) {
     for (const selector of target) $(selector).click();
     if ($('dialog[open]')) return;
     // На телефоне панель ниже сцены: без прокрутки игрок увидел бы только вкладки.
-    const place = $(target.at(-1)).matches('#upgrades-part, #sigil-part, #keep-part, #upgrade-modes') ? $(target.at(-1)) : $('.tabs');
+    const place = $(target.at(-1)).matches('#upgrades-part, #sigil-part, #upgrade-modes') ? $(target.at(-1)) : $('.tabs');
     place.scrollIntoView({ block: 'start', behavior: calmMotion() ? 'auto' : 'smooth' });
   });
   // Игрок может нажать нужное и сам, без кнопки в подсказке.

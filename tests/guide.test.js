@@ -33,11 +33,11 @@ test('обучение: части открываются по одной и о�
   const next = () => { const step = guideStep(state); if (step) { seen.push(step); learn(state, step); } return guideStep(state); };
   state.stats.sigils = 1;
   assert.equal(next(), null, 'печати объясняются после первой победы');
+  state.stats.earned = 1e5;
+  assert.equal(next(), null, 'уровни объясняются, когда монет стало больше');
   state.stats.earned = 1e6;
-  assert.equal(next(), null);
-  state.ingots = 3;
-  assert.equal(next(), null);
-  for (const id of ['sock', 'rock']) { state.kept[id] = true; state.team[id] = 1; }
+  assert.equal(next(), null, 'плавка объясняется после миллиона за заход');
+  for (const id of ['sock', 'rock']) state.team[id] = 1;
   assert.equal(next(), null, 'для походов нужны трое');
   state.team.whale = 1;
   next();
@@ -52,20 +52,18 @@ test('обучение: если открылось сразу нескольк�
   assert.deepEqual(seen, ['team', 'upgrades', 'quests', 'daily']);
 });
 
-test('обучение: у старых сохранений открыто всё, у новых прочитанное помнится', () => {
-  const { guide, ...old } = createState();
-  const veteran = restoreState({ ...old, stats: { ...old.stats, capsules: 2 } });
-  assert.deepEqual(openParts(veteran), GUIDE.filter((g) => !g.strict).map((g) => g.id));
-  assert.equal(guideStep(veteran), null);
-  Object.assign(veteran, { ingots: 2 }).guide.trips = true;
-  assert.equal(guideStep(veteran), 'keep', 'о новых частях рассказываем и тем, кто давно играет');
-  assert.equal(isOpen(veteran, 'trips'), false, 'походы открывают только персонажи навсегда');
-
+test('обучение: прочитанное помнится, а походы открывают только персонажи', () => {
   const state = createState();
   state.stats.capsules = 3;
+  state.stats.earned = 2e6;
+  state.team = { sock: 1 };
   learn(state, 'team');
   for (const copy of [restoreState(JSON.parse(JSON.stringify(state))), readCode(exportCode(state)).state]) {
     assert.deepEqual(copy.guide, { team: true });
     assert.equal(guideStep(copy), 'upgrades');
+    assert.equal(isOpen(copy, 'trips'), false, 'для походов нужно трое');
   }
+  state.team = { sock: 1, rock: 1, turtle: 1 };
+  assert.equal(isOpen(state, 'trips'), true);
+  assert.deepEqual(openParts(state).filter((id) => id === 'trips'), ['trips']);
 });
