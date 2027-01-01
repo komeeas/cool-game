@@ -6,7 +6,7 @@ import {
   cooldownSeconds, endFight, fightSeconds, sigilCost, sigilReward, squadDamage, squadMembers, squadReady, startFight,
   tapBoss, toggleSquad,
 } from '../src/bosses.js';
-import { advance, clickCoin, createState, restoreState, teamIncome } from '../src/game.js';
+import { SAVE_VERSION, advance, clickCoin, createState, restoreState, teamIncome } from '../src/game.js';
 import { improve } from '../src/forever.js';
 import { remelt } from '../src/prestige.js';
 
@@ -39,7 +39,6 @@ test('отряд: до пяти персонажей, только из кома
 
 test('отряд: способность усиливает урон, а «сильнейшие» добирают по урону', () => {
   const s = createState(0);
-  s.kept.octopus = true;
   s.team.octopus = 1;
   s.fragments = 5;
   const before = characterDamage(s, 'octopus');
@@ -164,12 +163,12 @@ test('боссы и печати: сохранение помнит всё, би
   assert.deepEqual(squadMembers(fresh), ['octopus', 'robot', 'fox', 'dragon', 'goldfish']);
 
   const junk = restoreState({
-    version: 1, team: { sock: 1 }, sigils: -4, sigilUpgrades: { power: 999 }, bossWins: { king: -2 }, bossAt: { king: 'x' }, squad: ['nobody', 'sock', 'sock'],
+    version: SAVE_VERSION, team: { sock: 1 }, sigils: -4, sigilUpgrades: { power: 999 }, bossWins: { king: -2 }, bossAt: { king: 'x' }, squad: ['nobody', 'sock', 'sock'],
   }, 0);
   assert.deepEqual([junk.sigils, junk.sigilUpgrades.power, junk.bossWins.king ?? 0, junk.bossAt.king ?? 0], [0, SIGIL_UPGRADES[0].max, 0, 0]);
   assert.deepEqual(junk.squad, ['sock'], 'совпадения убраны, незнакомые отброшены');
 
-  const old = restoreState({ version: 1, bossKills: 12 }, 0);
+  const old = restoreState({ version: SAVE_VERSION, bossKills: 12 }, 0);
   assert.deepEqual([old.sigils, old.bossKills, old.squad.length], [0, 12, 0], 'сохранение до боссов-openarena просто получает пустые поля');
 });
 
@@ -190,12 +189,11 @@ test('корона: победы дают прибавку к доходу, пе
   r.bossKills = 2;
   Object.assign(r.team, { octopus: 1 });
   r.squad = ['octopus', 'dragon'];
-  r.kept.dragon = true;
   r.coins = 1e12;
   r.earned = 1e12;
   remelt(r, () => 0.5);
   assert.deepEqual([r.sigils, r.sigilUpgrades.power, r.bossKills, r.bossWins.king], [5, 2, 2, 2]);
-  assert.deepEqual(squadMembers(r), ['dragon'], 'в отряде остаются только те, кто есть в команде');
+  assert.deepEqual(squadMembers(r), ['octopus', 'dragon'], 'команда осталась, отряд тоже');
 });
 
 test('комбо: каждый клик в серию, спадает от паузы', () => {
@@ -220,7 +218,7 @@ test('комбо: сохранение помнит серию, протухшу
   s.stats.combo = 30;
   assert.equal(restoreState(JSON.parse(JSON.stringify(s)), 1000 + COMBO.windowMs).combo, 30);
   assert.equal(restoreState(JSON.parse(JSON.stringify(s)), 1000 + COMBO.windowMs + 1).combo, 0);
-  assert.equal(restoreState({ version: 1, combo: 9999, comboAt: 5 }, 10).combo, COMBO.max);
+  assert.equal(restoreState({ version: SAVE_VERSION, combo: 9999, comboAt: 5 }, 10).combo, COMBO.max);
 });
 
 test('боссы: три штуки, сложность растёт, здоровье и время боя поднимаются', () => {

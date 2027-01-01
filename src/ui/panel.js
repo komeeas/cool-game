@@ -2,12 +2,11 @@
 import { abilityText } from '../abilities.js';
 import { BANNER, CHARACTERS, DAILY, LOOKS, RANKS, SIGIL_UPGRADES, SPECIAL_RANK, UPGRADES } from '../config.js';
 import {
-  bonusChance, characterById, characterIncome, discountFactor, fusionChance, pityLimit, priceFactor, pullPrice,
-  pullsToPity, pullsToSS, rankOdds, upgradeCost, withoutBoosts,
+  bonusChance, characterById, characterIncome, discountFactor, fusionChance, pityLimit, pullPrice, pullsToPity, pullsToSS,
+  rankOdds, upgradeCost, withoutBoosts,
 } from '../game.js';
 import { formatDuration, formatNumber, formatPercent, plural } from '../format.js';
 import { lookStatus, wornLook } from '../looks.js';
-import { isForever } from '../forever.js';
 import { isAway } from '../trips.js';
 import {
   bossMultiplier, powerBonus, restBonus, sigilCost, speedBonus, squadDamage, squadMembers, timeBonus, trophyBonus,
@@ -20,7 +19,7 @@ const EFFECTS = {
   discount: ['Скидка на капсулы', (s) => formatPercent(1 - discountFactor(s))],
   pity: ['Капсул до A или выше не больше', (s) => String(pityLimit(s))],
   bonus: ['Шанс бесплатной капсулы', (s) => formatPercent(bonusChance(s))],
-  fusion: ['Шанс +2 уровней за дубль', (s) => formatPercent(fusionChance(s))],
+  fusion: ['Шанс двойных жетонов за дубль', (s) => formatPercent(fusionChance(s))],
 };
 
 const SIGIL_EFFECTS = {
@@ -35,7 +34,7 @@ const HOW_TO_GET = { SS: 'Только с баннера', [SPECIAL_RANK]: `За
 const capsules = (n) => `${n} ${plural(n, 'капсулу', 'капсулы', 'капсул')}`;
 
 /** getBanner() возвращает баннер, который идёт сейчас. */
-export function createPanel({ getBanner, onPull, onTokens, onUpgrade, onSigil, onPick, onLook, onTab }) {
+export function createPanel({ getBanner, onPull, onUpgrade, onSigil, onPick, onLook, onTab }) {
   const tabs = [...document.querySelectorAll('[role=tab]')];
   function selectTab(tab) {
     for (const t of tabs) {
@@ -105,9 +104,6 @@ export function createPanel({ getBanner, onPull, onTokens, onUpgrade, onSigil, o
 
   const pullButtons = [...document.querySelectorAll('[data-pull]')].map((el) => ({ el, count: Number(el.dataset.pull) }));
   for (const { el, count } of pullButtons) el.addEventListener('click', () => onPull(count, onBanner));
-
-  const tokenButton = $('#use-tokens');
-  tokenButton.addEventListener('click', () => onTokens(onBanner));
 
   let onBanner = false; // какие капсулы выбраны
   let shown = null; // нарисованный баннер
@@ -188,7 +184,7 @@ export function createPanel({ getBanner, onPull, onTokens, onUpgrade, onSigil, o
       el.disabled = share < 1;
       el.style.setProperty('--ready', share.toFixed(3));
     }
-    for (const { u, button } of rows) button.disabled = prices[u.id] === null || state.coins < prices[u.id];
+    for (const { u, button } of rows) button.disabled = prices[u.id] === null || state.tokens < prices[u.id];
     for (const { u, button } of sigilRows) button.disabled = sigilPrices[u.id] === null || state.sigils < sigilPrices[u.id];
   }
 
@@ -203,11 +199,6 @@ export function createPanel({ getBanner, onPull, onTokens, onUpgrade, onSigil, o
       prices[count] = pullPrice(state, count, banner);
       setText($('.price', el), formatNumber(prices[count]));
     }
-    tokenButton.hidden = state.tokens < 1;
-    tokenButton.disabled = state.tokens < priceFactor(banner);
-    setText($('span', tokenButton), onBanner ? `За жетоны, по ${BANNER.price} за капсулу` : 'За жетоны');
-    setText($('b', tokenButton), formatNumber(state.tokens));
-
     const left = pullsToPity(state);
     setText($('#pity'), left === 1
       ? 'Следующая капсула — точно A или выше'
@@ -233,9 +224,13 @@ export function createPanel({ getBanner, onPull, onTokens, onUpgrade, onSigil, o
       setText(level, `${lv}/${u.max}`);
       const next = maxed ? '' : ` → ${value({ ...state, upgrades: { ...state.upgrades, [u.id]: lv + 1 } })}`;
       setText(now, value(state) + next);
-      setText(button, maxed ? 'Максимум' : formatNumber(prices[u.id]));
+      const label = maxed ? 'Максимум' : `${formatNumber(prices[u.id])}<small>${plural(prices[u.id], 'жетон', 'жетона', 'жетонов')}</small>`;
+      if (button.dataset.label !== label) {
+        button.dataset.label = label;
+        button.innerHTML = label;
+      }
       button.classList.toggle('maxed', maxed);
-      button.setAttribute('aria-label', maxed ? `${u.name}: максимум` : `Улучшить «${u.name}» за ${formatNumber(prices[u.id])}`);
+      button.setAttribute('aria-label', maxed ? `${u.name}: максимум` : `Улучшить «${u.name}» за ${formatNumber(prices[u.id])} ${plural(prices[u.id], 'жетон', 'жетона', 'жетонов')}`);
     }
 
     // Печати: та же разметка, но цены в печатях и эффекты боевые.
@@ -267,10 +262,11 @@ export function createPanel({ getBanner, onPull, onTokens, onUpgrade, onSigil, o
     $('#collection').innerHTML = [...CHARACTERS].reverse().map((c) => {
       const lv = state.team[c.id];
       const body = `<span class="card-rank">${c.rank}</span><img src="${pinUrl(c.id, lv ? wornLook(state, c.id) : null)}" alt="" loading="lazy">`;
+      const extra = c.rank === SPECIAL_RANK ? `Дней ${state.days}` : `Ур. ${formatNumber(lv)}`;
       return lv
         ? `<li><button type="button" class="card" data-rank="${c.rank}" data-id="${c.id}">${body}
-            <strong>${c.name}</strong><span>${c.rank === SPECIAL_RANK ? `Дней ${state.days}` : `Ур. ${lv}`} · ${isAway(state, c.id) ? 'в походе' : `${formatNumber(characterIncome(withoutBoosts(state), c.id))}/&NoBreak;с`}</span>${isForever(state, c.id) ? '<em>Навсегда</em>' : ''}</button></li>`
-        : `<li><div class="card locked" data-rank="${c.rank}">${body}<strong>${state.discovered[c.id] ? c.name : 'Не найден'}</strong><span>${state.discovered[c.id] ? 'Найди снова' : HOW_TO_GET[c.rank] ?? `Ранг ${c.rank}`}</span></div></li>`;
+            <strong>${c.name}</strong><span>${extra} · ${isAway(state, c.id) ? 'в походе' : `${formatNumber(characterIncome(withoutBoosts(state), c.id))}/&NoBreak;с`}</span></button></li>`
+        : `<li><div class="card locked" data-rank="${c.rank}">${body}<strong>Не найден</strong><span>${HOW_TO_GET[c.rank] ?? `Ранг ${c.rank}`}</span></div></li>`;
     }).join('');
     renderAffordable(state);
   }

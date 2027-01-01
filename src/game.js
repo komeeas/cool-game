@@ -1,6 +1,7 @@
 // Правила игры без DOM: всё можно проверить тестами и прогнать в симуляции.
 import {
-  ACHIEVEMENT_INCOME, ACHIEVEMENTS, AD, BANNER, CHARACTERS, CLICK_TEAM_SHARE, COMBO, ECONOMY, EVENTS, GUIDE, LEGACY_ECONOMY, LOOKS, LEVEL_MILESTONES, OFFLINE,
+  ACHIEVEMENT_INCOME, ACHIEVEMENTS, AD, BANNER, CHARACTERS, CLICK_TEAM_SHARE, COMBO, DUPE_TOKENS, ECONOMY, EVENTS,
+  GUIDE, LEVEL, LOOKS, OFFLINE,
   ORDERS, PITY_RANK, PRESTIGE,
   PULL_PRICE, RANKS, RARE_RANK, SIGIL_UPGRADES, UPGRADES,
 } from './config.js';
@@ -13,7 +14,7 @@ import { restoreForever } from './forever.js';
 import { PROMO_CODES, promoHash } from './promo.js';
 import { activeTeam, arrive, findsMultiplier, restoreTrips } from './trips.js';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 3;
 
 const upgradeById = Object.fromEntries(UPGRADES.map((u) => [u.id, u]));
 export const characterById = Object.fromEntries(CHARACTERS.map((c) => [c.id, c]));
@@ -23,7 +24,7 @@ const rareIndex = rankIndex[RARE_RANK];
 const bannerIndex = rankIndex.SS;
 
 /** Счётчики за всё время; по ним считаются задания. */
-const STATS = ['clicks', 'capsules', 'dupes', 'rare', 'upgrades', 'earned', 'events', 'trips', 'combo', 'sigils'];
+const STATS = ['clicks', 'capsules', 'dupes', 'rare', 'upgrades', 'earned', 'events', 'trips', 'combo', 'sigils', 'levels'];
 
 export function createState(now = Date.now()) {
   return {
@@ -34,14 +35,12 @@ export function createState(now = Date.now()) {
     earned: 0, // монет за этот заход
     pulls: 0, // купленных капсул, от них растёт цена
     pity: 0, // капсул подряд без персонажа A или S
-    team: {}, // id персонажа -> уровень
     upgrades: Object.fromEntries(UPGRADES.map((u) => [u.id, 0])),
     orders: [], // поручения: { id, target, from }
     // Остаётся навсегда:
-    tokens: 0, // жетоны, каждый открывает одну капсулу
+    team: {}, // id персонажа -> уровень; выпал хоть раз — значит в команде навсегда
+    tokens: 0, // жетоны: ими покупают улучшения гачи, дубли и награды
     ingots: 0, // получено за всё время, все дают прибавку к доходу
-    spent: 0, // из них потрачено на персонажей навсегда
-    kept: {}, // id персонажей, купленных навсегда
     fragments: 0, // фрагменты из походов, ими улучшают способности
     skills: {}, // id персонажа -> куплено ступеней способности
     remelts: 0,
@@ -89,10 +88,8 @@ export function restoreState(raw, now = Date.now()) {
   }
   state.adBoost = num(raw.adBoost);
   state.daysClaimed = Math.min(state.daysClaimed, state.days);
-  const legacy = raw.economy !== ECONOMY;
-  if (legacy) state.pulls = legacyPulls(state.pulls);
   for (const c of CHARACTERS) {
-    const level = Math.floor(num(raw.team?.[c.id]));
+    const level = Math.min(LEVEL.max, Math.floor(num(raw.team?.[c.id])));
     if (level > 0) state.team[c.id] = level;
     if (level > 0 || raw.discovered?.[c.id] === true) state.discovered[c.id] = true;
   }
@@ -115,24 +112,10 @@ export function restoreState(raw, now = Date.now()) {
       Object.keys(raw.promoUsed).filter((hash) => PROMO_CODES[hash]).map((hash) => [hash, 1]),
     );
   }
-  // Обучения раньше не было: кто уже играл, тому открыто всё, кроме strict, и подсказки не нужны.
-  for (const { id, strict } of GUIDE) if (raw.guide ? raw.guide[id] === true : !strict) state.guide[id] = true;
+  for (const { id } of GUIDE) if (raw.guide?.[id] === true) state.guide[id] = true;
   for (const u of UPGRADES) state.upgrades[u.id] = Math.min(u.max, Math.floor(num(raw.upgrades?.[u.id])));
-  if (raw.stats && typeof raw.stats === 'object') {
-    state.earned = num(raw.earned) * (legacy ? PRESTIGE.unlock / LEGACY_ECONOMY.unlock : 1);
-    for (const key of STATS) state.stats[key] = num(raw.stats[key]);
-  } else {
-    // Сохранение до появления заданий: восстанавливаем счётчики из того, что известно.
-    state.earned = state.coins + spentCoins(state);
-    const levels = Object.values(state.team);
-    Object.assign(state.stats, {
-      clicks: Math.floor(num(raw.clicks)),
-      capsules: Math.floor(num(raw.pulls)),
-      dupes: Math.max(0, levels.reduce((a, b) => a + b, 0) - levels.length),
-      upgrades: Object.values(state.upgrades).reduce((a, b) => a + b, 0),
-      earned: state.earned,
-    });
-  }
+  state.earned = num(raw.earned);
+  for (const key of STATS) state.stats[key] = Math.floor(num(raw.stats?.[key]));
   for (const a of ACHIEVEMENTS) {
     state.achievements[a.id] = Math.min(a.tiers.length, Math.floor(num(raw.achievements?.[a.id])));
   }
@@ -147,21 +130,6 @@ export function restoreState(raw, now = Date.now()) {
   // Музыки раньше не было: кто выключил звук, тому её не включаем.
   state.music = typeof raw.music === 'boolean' ? raw.music : !state.muted;
   return state;
-}
-
-/** Число покупок, при котором капсула по новой формуле стоит столько же, сколько стоила по старой. */
-function legacyPulls(pulls) {
-  const growth = (1 + pulls / LEGACY_ECONOMY.scale) ** (LEGACY_ECONOMY.exponent / PULL_PRICE.exponent);
-  return Math.floor((growth - 1) * PULL_PRICE.scale);
-}
-
-/** Сколько монет ушло на капсулы и улучшения. Скидка берётся текущая, поэтому это оценка снизу. */
-function spentCoins(state) {
-  let total = pullPrice({ ...state, pulls: 0 }, state.pulls);
-  for (const u of UPGRADES) {
-    for (let level = 0; level < state.upgrades[u.id]; level += 1) total += Math.round(u.cost * u.growth ** level);
-  }
-  return total;
 }
 
 // ---------- Персонажи и доход ----------
@@ -197,11 +165,49 @@ export const achievementMultiplier = (state) => (
   1 + ACHIEVEMENT_INCOME * Object.values(state.achievements).reduce((sum, tiers) => sum + tiers, 0)
 );
 
-export function levelMultiplier(level) {
-  return level * 2 ** LEVEL_MILESTONES.filter((m) => level >= m).length;
+/** Во сколько раз сильнее персонаж на этом уровне: за каждый уровень прибавляется LEVEL.power. */
+export const levelMultiplier = (level) => LEVEL.power ** (Math.max(1, level) - 1);
+
+/** Сколько процентов к силе даёт следующий уровень. */
+export const levelGain = () => LEVEL.power - 1;
+
+// ---------- Уровни персонажей ----------
+
+/** Цена одного уровня: чтобы подняться с level на level + 1. Одинаковая у всех рангов. */
+export const levelPrice = (level) => Math.round(LEVEL.base * LEVEL.growth ** (level - 1));
+
+/** Цена count уровней подряд; null — персонажа нет или он уже на максимуме. */
+export function levelCost(state, id, count = 1) {
+  const from = state.team[id] ?? 0;
+  if (!from || from >= LEVEL.max) return null;
+  let total = 0;
+  for (let level = from; level < Math.min(LEVEL.max, from + count); level += 1) total += levelPrice(level);
+  return total;
 }
 
-export const nextMilestone = (level) => LEVEL_MILESTONES.find((m) => m > level) ?? null;
+/** Сколько уровней можно взять за текущие монеты: { levels, price }. count — сколько максимум. */
+export function affordableLevels(state, id, count = LEVEL.max) {
+  const from = state.team[id] ?? 0;
+  let price = 0;
+  let levels = 0;
+  while (from && levels < count && from + levels < LEVEL.max) {
+    const next = price + levelPrice(from + levels);
+    if (next > state.coins) break;
+    price = next;
+    levels += 1;
+  }
+  return { levels, price };
+}
+
+/** Поднимает персонажа до count уровней, сколько хватает монет. Возвращает { levels, price }. */
+export function levelUp(state, id, count = 1) {
+  const { levels, price } = affordableLevels(state, id, count);
+  if (!levels) return { levels: 0, price: 0 };
+  state.coins -= price;
+  state.team[id] += levels;
+  state.stats.levels += levels;
+  return { levels, price };
+}
 
 const eventPower = (state, id, key) => (state.effects[id] > 0 ? EVENTS.kinds.find((e) => e.id === id)[key] : 1);
 
@@ -407,14 +413,22 @@ function openCapsule(state, rng, bonus, banner) {
   state.pity = index >= pityIndex ? 0 : state.pity + 1;
   if (banner) state.ssPity = index === bannerIndex ? 0 : state.ssPity + 1;
 
-  const before = state.team[id] ?? 0;
-  const gained = before > 0 && rng() < fusionChance(state) ? 2 : 1;
-  state.team[id] = before + gained;
-  state.discovered[id] = true;
+  const isNew = (state.team[id] ?? 0) === 0;
   state.stats.capsules += 1;
-  if (before > 0) state.stats.dupes += 1;
   if (index >= rareIndex) state.stats.rare += 1;
-  return { id, rank, isNew: before === 0, gained, level: before + gained, bonus, guaranteed };
+  let tokens = 0;
+  if (isNew) {
+    // Персонаж выпал впервые и остаётся в команде навсегда.
+    state.team[id] = 1;
+    state.discovered[id] = true;
+  } else {
+    // Такой уже есть: дубль сразу превращается в жетоны на улучшения гачи.
+    tokens = DUPE_TOKENS[rank] ?? 1;
+    if (rng() < Math.min(1, fusionChance(state))) tokens *= 2;
+    state.tokens += tokens;
+    state.stats.dupes += 1;
+  }
+  return { id, rank, isNew, tokens, bonus, guaranteed };
 }
 
 function openCapsules(state, count, rng, banner) {
@@ -435,26 +449,20 @@ export function pull(state, count = 1, rng = Math.random, banner = null) {
   return openCapsules(state, count, rng, banner);
 }
 
-/** Открывает count капсул за жетоны. Цена обычных капсул от этого не растёт. */
-export function pullWithTokens(state, count, rng = Math.random, banner = null) {
-  const price = count * priceFactor(banner);
-  if (count < 1 || state.tokens < price) return null;
-  state.tokens -= price;
-  return openCapsules(state, count, rng, banner);
-}
-
 // ---------- Улучшения ----------
 
+/** Цена следующей ступени улучшения гачи в жетонах; null — всё куплено. */
 export function upgradeCost(state, id) {
   const u = upgradeById[id];
   const level = state.upgrades[id];
-  return level >= u.max ? null : Math.round(u.cost * u.growth ** level * upgradePriceFactor(state));
+  return level >= u.max ? null : Math.max(1, Math.round(u.cost * u.growth ** level * upgradePriceFactor(state)));
 }
 
+/** Покупает ступень улучшения гачи за жетоны. */
 export function buyUpgrade(state, id) {
   const cost = upgradeCost(state, id);
-  if (cost === null || state.coins < cost) return false;
-  state.coins -= cost;
+  if (cost === null || state.tokens < cost) return false;
+  state.tokens -= cost;
   state.upgrades[id] += 1;
   state.stats.upgrades += 1;
   return true;

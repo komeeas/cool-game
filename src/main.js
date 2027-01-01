@@ -1,5 +1,5 @@
 import {
-  buyUpgrade, clickCoin, collectOffline, createState, priceFactor, pull, pullPrice, pullWithTokens, redeemPromo,
+  buyUpgrade, clickCoin, collectOffline, createState, levelUp, pull, pullPrice, redeemPromo,
 } from './game.js';
 import { isNight } from './abilities.js';
 import { COMBO, EVENTS } from './config.js';
@@ -37,12 +37,11 @@ import { createReveal } from './ui/reveal.js';
 import { createStage } from './ui/stage.js';
 import { createTrips } from './ui/trips.js';
 import { autoSquad, buySigilUpgrade, startFight, toggleSquad } from './bosses.js';
-import { improve, keep } from './forever.js';
+import { improve } from './forever.js';
 import { arrive, claimTrip, recallTrip, startTrip } from './trips.js';
 
 const TICK_MS = 100;
 const SAVE_MS = 5000;
-const TOKEN_BATCH = 10; // капсул за одно открытие
 const SLEEP_SECONDS = 300; // дольше — считаем, что компьютер спал, и начисляем офлайн-доход
 
 // Облако ВКонтакте: 1000 обращений в час на игрока, одно сохранение — до четырёх.
@@ -97,7 +96,6 @@ const panel = createPanel({
   getBanner,
   onTab: () => renderTick(),
   onPull: doPull,
-  onTokens: doTokens,
   onUpgrade(id) {
     if (!buyUpgrade(state, id)) return;
     sound.buy();
@@ -121,7 +119,6 @@ const quests = createQuests({
 });
 
 const forge = createForge({
-  onPick: openCharacter,
   onRemelt: () => confirmRemelt(state, remeltGain(state), () => {
     const gained = remelt(state);
     if (!gained) return;
@@ -257,16 +254,6 @@ function doPull(count, onBanner) {
   });
 }
 
-function doTokens(onBanner) {
-  const banner = onBanner ? getBanner() : null;
-  const price = priceFactor(banner);
-  const results = pullWithTokens(state, Math.min(TOKEN_BATCH, Math.floor(state.tokens / price)), Math.random, banner);
-  if (!results) return;
-  showCapsules(results, (s) => (
-    s.tokens >= price ? { label: 'Ещё за жетоны', price: formatNumber(s.tokens), enabled: true, run: () => doTokens(onBanner) } : null
-  ));
-}
-
 function showCapsules(results, again) {
   save();
   renderAll();
@@ -284,8 +271,8 @@ function openCharacter(id) {
   };
   showCharacter(state, id, {
     onLooks: isOpen(state, 'looks') ? () => openLooks(id) : null,
-    onKeep: isOpen(state, 'keep') ? () => apply(keep(state, id), sound.reward) : null,
     onImprove: () => apply(improve(state, id), sound.reward),
+    onLevel: (count) => apply(levelUp(state, id, count).levels > 0, sound.buy),
   });
 }
 

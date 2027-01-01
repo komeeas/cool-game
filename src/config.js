@@ -105,20 +105,22 @@ export const SKILL_UP = {
   turtle: { perDay: 0.02 },
 };
 
-/** Сколько слитков стоит оставить персонажа навсегда. SS и Черепаха остаются и так. */
-export const KEEP_PRICE = { F: 1, E: 2, D: 3, C: 5, B: 8, A: 15, S: 30 };
+/**
+ * Прокачка персонажа монетами. Каждый уровень даёт +power к силе (умножается), а следующий уровень
+ * стоит в growth раз дороже. Цена и прибавка одинаковые у всех рангов — ранг задаёт только базу.
+ */
+export const LEVEL = { max: 1000, base: 500, growth: 1.02, power: 1.015 };
 
-/** Дубликат поднимает уровень. На этих уровнях доход дополнительно удваивается. */
-export const LEVEL_MILESTONES = [5, 10, 25, 50, 100, 200];
+/** Персонажи выпадают навсегда, а дубль превращается в жетоны. Чем выше ранг, тем больше жетонов. */
+export const DUPE_TOKENS = { F: 1, E: 1, D: 2, C: 2, B: 3, A: 5, S: 8, SS: 12, [SPECIAL_RANK]: 6 };
 
-export const PULL_PRICE = { base: 25, scale: 4.5, exponent: 3.6 };
+export const PULL_PRICE = { base: 25, scale: 10, exponent: 3 };
 
 /**
- * Номер баланса записывается в сохранение. Старые сохранения пересчитываются по LEGACY_ECONOMY,
- * чтобы у тех, кто уже играет, не подскочила цена капсулы и не отодвинулась переплавка.
+ * Номер баланса записывается в сохранение и в код переноса. После переделки гачи старые балансы
+ * не поддерживаются: см. SAVE_VERSION в src/game.js и очистку ключей в src/storage.js.
  */
-export const ECONOMY = 2;
-export const LEGACY_ECONOMY = { scale: 6, exponent: 3.2, unlock: 15e6 };
+export const ECONOMY = 3;
 
 /**
  * Временный баннер. Баннеры из BANNERS сменяются по кругу каждые days дней, считая от start.
@@ -156,7 +158,7 @@ export const DAILY = {
 
 /**
  * Обучение: часть игры открывается, когда счётчик stat за всё время дошёл до from. Подсказки к
- * ним лежат в src/ui/guide.js. ingots — получено слитков, forever — персонажей навсегда. strict — открыть
+ * ним лежат в src/ui/guide.js. forever — сколько персонажей уже в команде. strict — открыть
  * можно только так: ни прочитанная подсказка, ни старое сохранение не помогут.
  */
 export const GUIDE = [
@@ -168,8 +170,8 @@ export const GUIDE = [
   { id: 'looks', stat: 'capsules', from: 20 },
   { id: 'boss', stat: 'capsules', from: 25 },
   { id: 'sigils', stat: 'sigils', from: 1 },
+  { id: 'level', stat: 'earned', from: 1e5 },
   { id: 'forge', stat: 'earned', from: 1e6 },
-  { id: 'keep', stat: 'ingots', from: 1, strict: true },
   { id: 'trips', stat: 'forever', from: 3, strict: true },
 ];
 
@@ -292,13 +294,16 @@ export const CLICK_TEAM_SHARE = 0.1;
 
 export const OFFLINE = { maxSeconds: 8 * 3600, rate: 0.5, minSeconds: 60 };
 
-/** Все улучшения относятся к гаче. */
+/**
+ * Улучшения гачи: покупаются за жетоны и остаются навсегда. cost — цена первой ступени в жетонах,
+ * growth — во сколько раз дорожает каждая следующая, step — что даёт ступень.
+ */
 export const UPGRADES = [
-  { id: 'luck', name: 'Удача', max: 20, cost: 300, growth: 2.2, step: 1.035 },
-  { id: 'discount', name: 'Скидка', max: 15, cost: 500, growth: 2.3, step: 0.03 },
-  { id: 'pity', name: 'Гарант', max: 10, cost: 1500, growth: 3, step: 4, base: 60 },
-  { id: 'bonus', name: 'Лишняя капсула', max: 10, cost: 1000, growth: 3, step: 0.03 },
-  { id: 'fusion', name: 'Двойной дубль', max: 10, cost: 2500, growth: 3, step: 0.05 },
+  { id: 'luck', name: 'Удача', max: 20, cost: 2, growth: 1.4, step: 1.035 },
+  { id: 'discount', name: 'Скидка', max: 15, cost: 3, growth: 1.45, step: 0.03 },
+  { id: 'pity', name: 'Гарант', max: 10, cost: 5, growth: 1.6, step: 4, base: 60 },
+  { id: 'bonus', name: 'Лишняя капсула', max: 10, cost: 4, growth: 1.55, step: 0.03 },
+  { id: 'fusion', name: 'Двойные жетоны', max: 10, cost: 4, growth: 1.55, step: 0.05 },
 ];
 
 /** Поручения: ACTIVE штук одновременно, после награды на их место приходят новые. */
@@ -319,8 +324,8 @@ export const ACHIEVEMENTS = [
   { id: 'capsules', tiers: [[25, 1], [100, 2], [300, 3], [1000, 5], [3000, 10]] },
   { id: 'found', tiers: [[7, 1], [10, 1], [12, 2], [14, 5], [17, 5], [20, 10], [21, 10]] },
   { id: 'ranks', tiers: RANKS.map((r, i) => [CHARACTERS.filter((c) => c.rank === r.id).length, Math.max(1, i - 1)]) },
-  { id: 'level', tiers: [[5, 1], [10, 1], [25, 2], [50, 5], [100, 10]] },
-  { id: 'goose', tiers: [[3, 1], [10, 3], [25, 5]] },
+  { id: 'level', tiers: [[10, 1], [50, 2], [100, 3], [250, 5], [500, 10], [1000, 20]] },
+  { id: 'goose', tiers: [[10, 1], [50, 3], [200, 5]] },
   { id: 'income', tiers: [[100, 1], [1e3, 1], [1e4, 2], [1e5, 3], [1e6, 5], [1e7, 10]] },
   { id: 'clicks', tiers: [[500, 1], [2e3, 2], [1e4, 4], [5e4, 8]] },
   { id: 'upgrades', tiers: [[10, 1], [30, 2], [80, 3], [200, 5]] },
@@ -336,6 +341,8 @@ export const ACHIEVEMENT_INCOME = 0.01;
 /**
  * Переплавка (престиж). Открывается, когда за заход заработано unlock монет, и сразу даёт
  * firstReward слитков, дальше firstReward * (заработано / unlock) ^ exponent.
+ * Персонажи, их уровни и улучшения гачи остаются, поэтому каждый следующий заход требует больше
+ * монет: порог растёт в step раз после каждой переплавки.
  * Каждый слиток навсегда даёт +incomePerIngot к доходу, каждая переплавка — +1 к удаче.
  */
-export const PRESTIGE = { unlock: 30e6, firstReward: 3, exponent: 1 / 3, incomePerIngot: 0.1, maxLuck: 10 };
+export const PRESTIGE = { unlock: 30e6, step: 3, firstReward: 3, exponent: 1 / 3, incomePerIngot: 0.1, maxLuck: 10 };

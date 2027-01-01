@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ACHIEVEMENTS, CHARACTERS, DAILY, PRESTIGE, SPECIAL_RANK } from '../src/config.js';
 import { claimDay, dailyWeek, dayNumber, pendingDays, visit } from '../src/daily.js';
-import { characterById, characterIncome, createState, pull, restoreState } from '../src/game.js';
+import { SAVE_VERSION, characterById, characterIncome, createState, pull, restoreState } from '../src/game.js';
 import { remelt } from '../src/prestige.js';
 import { exportCode, readCode } from '../src/transfer.js';
 
@@ -82,8 +82,10 @@ test('Черепаха не выпадает из капсул и пережив
   const s = Object.assign(after(14), { coins: 1e15, earned: PRESTIGE.unlock });
   for (const got of pull(s, 500)) assert.notEqual(characterById[got.id].rank, SPECIAL_RANK);
   s.team.whale = 5;
+  const team = Object.keys(s.team).sort();
   remelt(s);
-  assert.deepEqual(s.team, { turtle: 1, whale: 1 });
+  assert.deepEqual(Object.keys(s.team).sort(), team, 'никто не пропал');
+  assert.deepEqual([s.team.turtle, s.team.whale], [1, 5], 'уровни остались');
   assert.deepEqual([s.days, s.daysClaimed], [14, 14]);
 });
 
@@ -93,7 +95,7 @@ test('дни переживают сохранение и перенос, бит
     assert.deepEqual([copy.days, copy.daysClaimed, copy.lastDay, copy.team], [s.days, s.daysClaimed, s.lastDay, s.team]);
     assert.equal(visit(copy, at(9, 20)), false, 'второе устройство в тот же день лишнего не даёт');
   }
-  const broken = restoreState({ version: 1, days: 2, daysClaimed: 50, lastDay: 'x' }, 1);
+  const broken = restoreState({ version: SAVE_VERSION, days: 2, daysClaimed: 50, lastDay: 'x' }, 1);
   assert.deepEqual([broken.days, broken.daysClaimed, broken.lastDay], [2, 2, 0]);
   assert.equal(ACHIEVEMENTS.find((a) => a.id === 'found').tiers.at(-1)[0], CHARACTERS.length);
 });
